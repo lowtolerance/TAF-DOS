@@ -1,6 +1,8 @@
 # Writing a TAF-DOS door
 
-TAFAPI is an optional real-mode service for new DOS programs. Existing games still use their normal serial port, FOSSIL and drop files. The launcher puts TAFAPI.COM on the private D drive and installs it only for opted-in calls. The interrupt chains unrelated requests, including the SHARE probe. Offline maintenance has no caller API.
+TAFAPI is an optional real-mode service for new DOS programs. Existing games still use their normal serial port, FOSSIL and drop files. By default the launcher puts TAFAPI.COM on the private D drive and installs it only for opted-in calls. The interrupt chains unrelated requests, including the SHARE probe. Offline maintenance has no caller API.
+
+For a boot-time driver, host grants, network and session status, private clipboard calls D611 through D614, and reusable language bindings, see the [D12 SDK](sdk.md).
 
 ## Start with a read-only door
 

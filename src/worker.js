@@ -19,6 +19,7 @@ if (parentPort) await run(input,parentPort);
 export async function run(workerData,port) {
   const { tempDrive, resourceDir, fossil, maintenance, xms, channel, directory, drops, command, before, cwd } = workerData;
   const {apiChannel,video,sound,network}=workerData;
+  const sysApi=workerData.apiDriver==='sys';
   const {ipxDriver,installIpx}=network?.ipx ? await import('./ipx.js') : {};
   const {installNetwork}=network ? await import('./network-guest.js') : {};
   const {installVideo}=video ? await import('./video.js') : {};
@@ -28,7 +29,7 @@ export async function run(workerData,port) {
     ...(tempDrive||resourceDir?['set TEMP=E:\\','set TMP=E:\\']:[]),
     ...(resourceDir?['D:\\TAFRO.COM','if errorlevel 1 goto bad']:[]),
     ...(fossil?['A:\\FOSSIL.COM','if errorlevel 1 goto bad']:[]),
-    ...(apiChannel?['D:\\TAFAPI.COM','if errorlevel 1 goto bad']:[]),
+    ...(sysApi?['if not exist TAF$ goto bad']:apiChannel?['D:\\TAFAPI.COM','if errorlevel 1 goto bad']:[]),
     ...(ipxDriver?['D:\\TAFIPX.COM','if errorlevel 1 goto bad']:[]),
     ...(sound?['SET BLASTER=A220 I5 D1 H5 P330 T6']:[]),
     ...before, ...(channel?['A:\\TAFSHARE.COM','if errorlevel 1 goto bad']:[]),
@@ -46,7 +47,7 @@ export async function run(workerData,port) {
     }
     const entries=Object.entries(drops).map(([path,data])=>({path,data}));
     if (ipxDriver) entries.push({path:'TAFIPX.COM',data:ipxDriver});
-    if (apiChannel) entries.push({path:'TAFAPI.COM',data:apiDriver});
+    if (apiChannel && !sysApi) entries.push({path:'TAFAPI.COM',data:apiDriver});
     entries.push({path:'TAFBOOT.BAT',data:batch});
     drop=makeDisk(entries,{small:true});
     extras=tempDrive||resources ? extraDisks(drop,resources) : null;
@@ -68,7 +69,7 @@ export async function run(workerData,port) {
   let history=resume?.history??Buffer.alloc(0);
   const {vm,launch,disk,drop:dropDisk,restored}=machine(sys,game.disk,extras?.disk??drop,{
     resume,
-    warm:workerData.warmBoot&&!extras,readOnlyStart:extras?.readOnlyStart,lowMemory:workerData.lowMemory,
+    warm:workerData.warmBoot&&!extras&&!sysApi,readOnlyStart:extras?.readOnlyStart,lowMemory:workerData.lowMemory,
   });
 
   const metrics=workerData.profile?{wait:0,calls:0,ops:{}}:null;
@@ -129,6 +130,7 @@ export async function run(workerData,port) {
       port.postMessage({screen:screen??null});
       return;
     }
+    if (ending && m.videoAck) { display?.handle({videoAck:true}); return; }
     if (!ready || ending) return;
     if (m.net) { link?.receive(m.net);return; }
     if (m.suspend && checkpoint && output) {
@@ -190,9 +192,10 @@ export async function run(workerData,port) {
     setImmediate(() => finish().catch(error=>port.postMessage({bootError:error.message,blocked:true})));
     async function finish() {
       report('exit');
-      display?.stop();
       disposeAudio?.();
       await vm.stop();
+      if (display && output && !failure) await display.finish();
+      display?.stop();
       flush();
       // Some Usurper boots fail locally before COM1 opens. Never export
       // the guest screen or retry a session that could have published data.

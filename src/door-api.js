@@ -1,9 +1,11 @@
 // INT 2Fh, AX=D6xxh, BX=4154h. No guest pointer or host callback crosses IPC.
 import { deserialize, serialize } from 'node:v8';
+import {openDosApi} from './sdk.js';
 export { apiDriver } from './door-api-driver.js';
 
 const operations = [null, 'permissions', 'identity', 'time', 'online', 'send', 'receive',
-  'get', 'put', 'notify', 'score', 'leader', 'award', 'achievements', 'bitmap', 'audio', 'link'];
+  'get', 'put', 'notify', 'score', 'leader', 'award', 'achievements', 'bitmap', 'audio', 'link',
+  'network', 'session', 'clipboardGet', 'clipboardSet'];
 const MAX_INPUT = 4 + 128 * 128 / 2, MAX_OUTPUT = 1024;
 const empty = Buffer.alloc(0);
 const failure = status => serialize({status});
@@ -24,14 +26,17 @@ function budget() {
 
 // Host only. A synchronous adapter handles one request for the live caller.
 // Exceptions and invalid results never leak diagnostics into the guest.
-export function createApiDispatcher(handler) {
+export function createApiDispatcher(binding,context=()=>({})) {
+  const sdk=openDosApi(binding,context);
+  const handler=sdk??binding;
   if (handler !== undefined && typeof handler !== 'function') throw TypeError('Invalid DOS door API');
   const take = budget();
   return request => {
     if (!handler) return failure(2);
     if (!take()) return failure(6);
     try {
-      if (!Number.isInteger(request?.code) || !operations[request.code]) return failure(1);
+      if (!Number.isInteger(request?.code) || !operations[request.code] ||
+          (!sdk && request.code>16)) return failure(1);
       const {code, data, capacity} = request;
       if (!(data instanceof Uint8Array) || data.length > MAX_INPUT ||
           !Number.isInteger(capacity) || capacity < 0 || capacity > MAX_OUTPUT) return failure(3);

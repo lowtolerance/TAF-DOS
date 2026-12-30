@@ -9,6 +9,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'taf-door-api-'));
 try {
   for (const [input, output, name] of [
     ['src/door-api.S', 'src/door-api-driver.js', 'apiDriver'],
+    ['test/sdk-clip.S', 'test/sdk-clip.js', 'sdkClip'],
     ['examples/hello.S', 'test/door-api-hello.js', 'apiHello'],
     ['test/video.S', 'test/video.js', 'videoProbe'],
     ['test/modes.S', 'test/modes.js', 'modesProbe'],
@@ -20,7 +21,8 @@ try {
   ]) {
     const file = fileURLToPath(new URL('../' + input, import.meta.url));
     const obj = join(tmp, 'api.o'), com = join(tmp, 'api.com');
-    execFileSync('as', ['--32', file, '-o', obj]);
+    execFileSync('as', ['--32', '-I', fileURLToPath(new URL('../src/', import.meta.url)),
+      '-I', fileURLToPath(new URL('../examples/sdk/', import.meta.url)), file, '-o', obj]);
     execFileSync('ld', ['-m', 'elf_i386', '-Ttext=0x100', '--oformat=binary', '-e', 'start', obj, '-o', com]);
     const bytes = readFileSync(com);
     const source = '// Generated from ' + input + ' by scripts/door-api-build.mjs\n' +

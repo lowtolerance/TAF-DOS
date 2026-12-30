@@ -106,7 +106,7 @@ export function createDosNetwork({network=1,limit=16}={}) {
         active=false;
         line?.close();
       }
-      return {profile:{node,network,ipx,serial},receive,close};
+      return {profile:{node,network,ipx,serial},get active(){return active;},receive,close};
     }
   }
   function listen(number,accept) {

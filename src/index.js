@@ -8,6 +8,7 @@ import { createApiDispatcher } from './door-api.js';
 import {slot} from './session-state.js';
 import { fork } from 'node:child_process';
 import {bindNetwork} from './network.js';
+export {createDosApi} from './sdk.js';
 export {createDosNetwork} from './network.js';
 import {desktopProfile} from './desktop.js';
 
@@ -17,10 +18,13 @@ export function startTafDos({
   directory, virtualDisk, checkpoint, network, drops={}, command, nodeFiles, shared=false, onPhase, tempDrive=false, resourceDir,
   lowMemory=false, fossil=false, maintenance=false, warmBoot=false, files=100, buffers=20,
   idleHalt=1, xms=false, calibratePit=false, overlayMoves=false, paceSerial=false, maintenanceReads=false,
-  cwd='', before=[], memsize=16, doorApi, display='serial', fps=15, onFrame, sound=false, onAudio,
+  cwd='', before=[], memsize=16, doorApi, apiDriver='com', display='serial', fps=15, onFrame, sound=false, onAudio,
 }, onData=()=>{}) {
   if (!Number.isInteger(memsize) || memsize < 1 || memsize > 64) throw Error('Expected 1–64 MiB of guest RAM');
-  const video=display==='vga', dispatchApi=createApiDispatcher(doorApi);
+  const video=display==='vga', dispatchApi=createApiDispatcher(doorApi,()=>({
+    network:link?.active ? link.profile : undefined,display,apiDriver,sound,fossil,
+  }));
+  if (apiDriver!=='com' && (apiDriver!=='sys' || !doorApi)) throw Error('Invalid DOS API driver');
   if ((!video && display!=='serial') || (video && typeof onFrame!=='function') ||
       (sound && typeof onAudio!=='function') || (maintenance && (video || sound || doorApi)))
     throw Error('Invalid DOS device profile');
@@ -61,7 +65,7 @@ export function startTafDos({
   let error = 'TAF-DOS stopped unexpectedly', ok = false, saving = false, killed = false, blocked = false, early207 = false;
   const done = new Promise(resolve => {
     const launch=entries=>send({
-      launch:true, network:link?.profile, virtualDisk:lock?.profile, checkpoint, apiEnabled:!!doorApi, video, fps, sound, profile:process.env.TAF_DOS_PROFILE==='1', files:entries, fossil, tempDrive, resourceDir,
+      launch:true, network:link?.profile, virtualDisk:lock?.profile, checkpoint, apiEnabled:!!doorApi, apiDriver, video, fps, sound, profile:process.env.TAF_DOS_PROFILE==='1', files:entries, fossil, tempDrive, resourceDir,
       lowMemory, maintenance, warmBoot, handles:files, buffers, idleHalt, xms, calibratePit,
       overlayMoves, paceSerial, maintenanceReads, shared, directory, drops, command, nodeFiles, cwd, before, memsize,
     });

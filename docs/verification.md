@@ -4,10 +4,10 @@ The standalone project was tested independently on December 30, 2026. Both insta
 
 | Standalone suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Linux x64, Node 24.24.0 | 128 | 0 | 0 |
-| Windows x64, Node 26.15.1 | 127 | 0 | 1 |
+| Linux x64, Node 24.24.0 | 141 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 139 | 0 | 2 |
 
-The Windows skip covers GNU x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
+The two Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
 
 ## Repeat the checks
 
@@ -22,6 +22,8 @@ On Linux with GNU binutils also run the following.
 
 ```sh
 node scripts/door-api-build.mjs --check
+node scripts/taf-sys-build.mjs --check
+node scripts/sdk-build.mjs --check
 node scripts/fossil-build.mjs --check
 node scripts/extras-build.mjs --check
 node scripts/desktop-build.mjs --check
@@ -40,12 +42,15 @@ node scripts/network-serial-build.mjs --check
 | D9 · [Suspend](resume.md) | Two fresh VM restores with matching palette, indices, pixels, text, font and keyboard behavior, plus serial replay, single-use claims and disk persistence |
 | D10 · [Desktop](desktop.md) | Real FreeCOM writes, account isolation, paged directories, safe file operations, shortcut and prompt execution, graphics resume and rejection of a changed menu |
 | D11 · [Networking](network.md) | Two FreeDOS guests, binary COM1 exchange over cable and modem, IPX discovery, broadcast and directed replies, room isolation and cleanup |
+| D12 · [Development kit](sdk.md) | FreeDOS boot driver, status report, isolated clipboard round trip, revoked grants, COM1 isolation and final VGA frame delivery at one frame per second |
 
 For the additional display check, make the optional host package
-`@lowtolerance/taf` available and run `node scripts/network-tiers.mjs`.
+`@lowtolerance/taf` available and run `node scripts/network-tiers.mjs` and `node scripts/sdk-tiers.mjs`.
 We used TAF revision `1b16045`. Both operating systems verified the
-modem exchange using in-memory ANSI 16, ANSI 256, truecolor and Kitty
+modem exchange and the SDK caller report using in-memory ANSI 16, ANSI 256, truecolor and Kitty
 transports. The check compares decoded RGB pixels and returns to text
 after releasing graphics.
+
+The D12 tests ran FreeDOS guests on Windows and Linux hosts. The assembly examples ran inside FreeDOS. The C, Pascal and BASIC bindings were checked for API constant parity. Their native DOS compilers were unavailable.
 
 A separate host adapter moved one running desktop from ANSI 16 through ANSI 256, truecolor and Kitty using in-memory terminal transports. The local ANSI demo was exercised on a Linux pseudo-terminal through resize, guide launch, suspend, resume, save, reopen and forced stop. The browser controls were exercised on loopback using desktop and emulated touch input. Those host tests are maintained separately. Physical devices, subjective visual and audio quality, wide-area performance and endurance are outside these results.

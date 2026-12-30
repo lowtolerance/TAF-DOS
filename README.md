@@ -2,7 +2,9 @@
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
-**New in D11** — Use an opt-in [DOS network](docs/network.md) to link guests by COM1 cable, dial a virtual BBS or exchange IPX packets. Each room stays inside one host process.
+**New in D12** — Boot with [TAF.SYS and the development kit](docs/sdk.md). Run `npm run demo:sdk` for a synthetic caller report, or export the DOS binaries and source bindings with `npm run sdk -- ../TAFKIT`.
+
+**D11** — Use an opt-in [DOS network](docs/network.md) to link guests by COM1 cable, dial a virtual BBS or exchange IPX packets. Each room stays inside one host process.
 
 The D10 [personal FreeDOS desktop](docs/desktop.md) brings a real command prompt, Files and up to nine shortcuts to a private C drive. Suspend a program and resume it on a different display tier, including ANSI 16.
 

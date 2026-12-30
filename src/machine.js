@@ -9,18 +9,22 @@ import { makeFloppy } from './floppy.js';
 import { makeDisk } from './disk.js';
 import { driver } from './redirect.js';
 import { fossilDriver } from './fossil.js';
+import { tafSys } from './taf-sys.js';
 import { wait } from './wait.js';
 import { DiskOverlay } from './overlay.js';
 
 export const lines = (...rows) => Buffer.from(rows.join('\r\n') + '\r\n','ascii');
 const image = name => ({buffer:Uint8Array.from(asset(name)).buffer});
-export function system({xms=false,maintenance=false,video=false,memsize=16,handles=100,buffers=20,idleHalt=1}={}) {
+export function system({apiDriver='com',xms=false,maintenance=false,video=false,memsize=16,handles=100,buffers=20,idleHalt=1}={}) {
   const {image,drivers}=systemAssets({xms,maintenance});
+  const sysApi=apiDriver==='sys';
   const boot=makeFloppy(image,{
+    ...(sysApi?{'TAF.SYS':tafSys}:{}),
     ...drivers,
     'TAFSHARE.COM':driver,'FOSSIL.COM':fossilDriver,'TAFWAIT.COM':wait,
     'FDCONFIG.SYS':lines('!SWITCHES=/F','!LASTDRIVE=Z','!FILES='+handles,'!BUFFERS='+buffers,'!IDLEHALT='+idleHalt,
-      ...(xms?['DEVICE=A:\\HIMEMX.EXE']:[]),'SHELL=A:\\COMMAND.COM /E:2048 /P=A:\\FDAUTO.BAT'),
+      ...(xms?['DEVICE=A:\\HIMEMX.EXE']:[]),...(sysApi?['DEVICE=A:\\TAF.SYS']:[]),
+      'SHELL=A:\\COMMAND.COM /E:2048 /P=A:\\FDAUTO.BAT'),
     'FDAUTO.BAT':lines('@echo off','A:\\TAFWAIT.COM','D:\\TAFBOOT.BAT'),
   });
   // A restored v86 image contains a fixed-size video aperture. Keep existing

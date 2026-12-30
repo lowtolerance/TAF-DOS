@@ -83,7 +83,7 @@ export function inputFor(vm) {
 
 export function installVideo(vm,fps,emit) {
   const capture=captureVga(vm), input=inputFor(vm), pad=gamePort(vm.v86.cpu);
-  let pending=false, timer;
+  let pending=false, timer, acknowledged;
   function inspect() {
     const frame=capture.current();
     if (!frame) return null;
@@ -116,12 +116,27 @@ export function installVideo(vm,fps,emit) {
     },
     inspect,
     handle(m) {
-      if (m.videoAck) pending=false;
+      if (m.videoAck) {
+        pending=false;
+        acknowledged?.();
+      }
       if (m.releaseInput) { input.release(); pad.release(); }
       if (m.gamepad) pad.update(m.gamepad);
       if (m.key) input.key(m.key);
       if (m.pointer) input.pointer(m.pointer);
       if (m.fps) rate(m.fps);
+    },
+    async finish() {
+      // A short command may complete between the first frame and the
+      // next tick. Drain at most one outstanding frame before the last
+      // read. A disconnected display must never hold disk commit forever.
+      clearInterval(timer);
+      if (pending) await new Promise(resolve=>{
+        const deadline=setTimeout(resolve,1000);
+        acknowledged=()=>{clearTimeout(deadline);resolve();};
+      });
+      acknowledged=undefined;
+      tick();
     },
     stop(){ clearInterval(timer); pad.dispose(); capture.dispose(); },
   };

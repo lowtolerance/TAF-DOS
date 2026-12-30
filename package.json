@@ -8,6 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "sdk": "node scripts/sdk.mjs",
+    "demo:sdk": "node scripts/sdk-demo.mjs",
     "setup": "node scripts/provision.js",
     "test": "node --test test/*.test.js",
     "preboot": "node scripts/preboot.js",
