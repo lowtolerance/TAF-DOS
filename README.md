@@ -1,0 +1,57 @@
+# TAF-DOS · experimental 1.7
+
+Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
+
+**New in D9** — [Suspend and resume](docs/resume.md) a private serial or VGA session. Resume the same program on a different display tier, including ANSI 16. The included FreeDOS probe checks two successive restores, custom fonts, keyboard input and disk writes.
+
+## Get started
+
+Use Node 24 or 26. On Linux x86-64 install the [guest build prerequisites](docs/build.md) first. Run from the project root.
+
+```sh
+npm ci --ignore-scripts
+npm run setup
+npm run preboot -- --video
+node --test test/vga-resume.test.js
+npm test
+```
+
+On Windows, build the guest files on Linux or WSL2 and copy `boot.img` and `HIMEMX.EXE` into a local folder. Set `$env:TAF_DOS_SOURCE_DIR = (Resolve-Path .\guest-output).Path` in PowerShell before setup. To provision offline, put the two pinned firmware files in that folder as well and have the locked dependencies available locally. Setup verifies each asset. The runtime works offline.
+
+To try a DOS shell on a disposable copy of a program, run `node scripts/console.js --copy ../offline-game`. The [console guide](docs/console.md) explains exit and optional writeback.
+
+## Choose a guest profile
+
+| Application | Runtime setting | Host responsibilities |
+| --- | --- | --- |
+| Serial BBS door | Default COM1, optional [FOSSIL](docs/fossil.md) | Supply drop files and handle a carrier drop |
+| Local text or graphics application | [TAF-VGA](docs/video.md) with `display: 'vga'` | Present frames and forward [input](docs/input.md) |
+| Personal workspace | [Private C drive](docs/virtual-disk.md) with optional [suspension](docs/resume.md) | Authenticate the caller and protect both stores |
+| Disposable demo | `virtualDisk: {mode:'scratch'}` | Prepare a trusted seed and discard changes at exit |
+| Multiplayer door | [Shared file broker](docs/shared.md) | Enforce seat limits and verify the game's locking behavior |
+
+The runtime supplies frames, cell rendering helpers, RGB565 conversion and optional PCM. Your host handles terminal negotiation, encoding, network transport and user accounts. Start with ANSI 16 and CP437. Offer ANSI 256, truecolor or a pixel transport when supported. No BBS installation or paid service is required for the standalone tests.
+
+## Minimal VGA host
+
+```js
+import { startTafDos } from './src/index.js';
+
+export function startDemo(directory, draw) {
+  return startTafDos({
+    directory, command: 'DEMO.EXE', display: 'vga',
+    virtualDisk: { mode: 'scratch' },
+    warmBoot: true, fps: 15, onFrame: draw
+  });
+}
+```
+
+Provide a directory containing your DOS executable and a synchronous frame callback. Use `guest.key('enter')` to tap Enter. Send `guest.releaseInput()` on focus loss. Apply a host deadline, keep the slot until `await guest.done` resolves and check the result for an error. A forced stop can lose unsaved work. Use a restricted operating system account and trusted programs.
+
+## Reference
+
+- [Display and rendering](docs/video.md), [keypad, PS/2 and joystick](docs/input.md), [PC speaker, SB16, AdLib and MIDI](docs/audio.md)
+- [Real-mode door API](docs/door-api.md), [temporary and resource drives](docs/extras.md), [shared data recovery](docs/shared.md)
+- [Build and third-party sources](docs/build.md), [verification](docs/verification.md), [concurrent guest procedure](docs/scale.md)
+
+This is an experimental source checkout. npm publication is disabled. Firmware, DOS system images, games, saves and private host services are excluded. No project-wide license has been selected in this snapshot.

@@ -1,0 +1,37 @@
+# Experimental 1.7 verification
+
+The standalone project was tested independently on December 30, 2026. Both installations used Node.js, the locked dependencies, verified source-built FreeDOS files and the two pinned BIOS files. The tests used temporary directories. No installed games, caller accounts or running board were needed.
+
+| Standalone suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Linux x64, Node 24.24.0 | 103 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 102 | 0 | 1 |
+
+The Windows skip covers GNU x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
+
+## Repeat the checks
+
+Follow the [setup steps](../README.md#get-started), then set `TAF_DOS_REQUIRE_SOURCE=1` in the environment. Run these commands from the project directory.
+
+```sh
+node scripts/preboot.js --video
+node --test --test-concurrency=2 test/*.test.js
+```
+
+On Linux with GNU binutils also run the following.
+
+```sh
+node scripts/door-api-build.mjs --check
+node scripts/fossil-build.mjs --check
+node scripts/extras-build.mjs --check
+```
+
+| Area | What the tests demonstrate |
+| --- | --- |
+| D1–D5 · [Display](video.md) | Real v86 registers, DOS video mode switches, font and palette changes, indexed scanout, cell reduction and pixel conversion |
+| D6 · [Input](input.md) | Keyboard make and break codes, PS/2 input, port 201h button and axis polling |
+| D7 · [Audio](audio.md) | Speaker, Sound Blaster, FM and MPU-401 UART synthesis checked in PCM |
+| D8 · [Virtual drives](virtual-disk.md) | Private and scratch disks, lease exclusion, seed and account binding, quota failure and recovery |
+| D9 · [Suspend](resume.md) | Two fresh VM restores with matching palette, indices, pixels, text, font and keyboard behavior, plus serial replay, single-use claims and disk persistence |
+
+Separately, a host adapter exercised ANSI 16 to ANSI 256 and truecolor to Kitty transitions using in-memory terminal transports. The browser controls were exercised on loopback using desktop and emulated touch input. Those host tests are maintained separately. Physical devices, subjective visual and audio quality, wide-area performance and endurance are outside these results.

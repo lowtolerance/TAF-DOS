@@ -1,0 +1,50 @@
+.code16
+.global start
+start:
+ mov $3,%ax
+ int $0x10
+ mov $0xb800,%ax
+ mov %ax,%es
+ movw $0x1e58,%es:0
+ movw $0x021b,%es:2
+ xor %ax,%ax
+ int $0x16
+ cmp $0x41,%al
+ jne fail
+ mov $0x13,%ax
+ int $0x10
+ mov $0xa000,%ax
+ mov %ax,%es
+ xor %di,%di
+ mov $4,%al
+ mov $32000,%cx
+ rep stosb
+ mov $1,%al
+ mov $32000,%cx
+ rep stosb
+ xor %ax,%ax
+ int $0x16
+ cmp $0x48,%ah
+ jne fail
+ mov $3,%ax
+ int $0x10
+ push %cs
+ pop %es
+ mov $font,%bp
+ mov $0x1100,%ax
+ mov $0x1000,%bx
+ mov $1,%cx
+ mov $88,%dx
+ int $0x10
+ mov $0xb800,%ax
+ mov %ax,%es
+ movw $0x0f58,%es:0
+ xor %ax,%ax
+ int $0x16
+ mov $0x4c00,%ax
+ int $0x21
+fail:
+ mov $0x4c01,%ax
+ int $0x21
+font:
+ .fill 16,1,0xa5

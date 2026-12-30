@@ -1,0 +1,34 @@
+{
+  "name": "@lowtolerance/taf-dos",
+  "version": "1.7.0-experimental.1",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node scripts/provision.js",
+    "test": "node --test test/*.test.js",
+    "preboot": "node scripts/preboot.js",
+    "console": "node scripts/console.js",
+    "build:dos": "bash scripts/build-freedos.sh assets/source",
+    "setup:source": "npm run build:dos && node scripts/setup.js --from assets/source && npm run preboot",
+    "setup:legacy": "node scripts/setup.js --legacy",
+    "scale": "node scripts/scale.js"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "iyagimusic": "1.7.1",
+    "v86": "0.5.530"
+  },
+  "files": [
+    "build",
+    "docs",
+    "examples",
+    "scripts",
+    "src",
+    "test",
+    "package-lock.json"
+  ]
+}

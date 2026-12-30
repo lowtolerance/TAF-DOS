@@ -1,0 +1,92 @@
+# Real-mode regression guest. Pause at each complete screen for host inspection.
+.code16
+.global start
+start:
+ cld
+ mov $4,%ax
+ int $0x10
+ mov $0xb800,%ax
+ mov %ax,%es
+ xor %di,%di
+ mov $0x5555,%ax
+ mov $8192,%cx
+ rep stosw
+ call pause
+ mov $0x12,%ax
+ int $0x10
+ mov $0xa000,%ax
+ mov %ax,%es
+ xor %di,%di
+ mov $0x3c4,%dx
+ mov $0x0402,%ax
+ out %ax,%dx
+ mov $0xffff,%ax
+ mov $19200,%cx
+ rep stosw
+ call pause
+ mov $0x13,%ax
+ int $0x10
+ mov $0xa000,%ax
+ mov %ax,%es
+ mov $0x3c4,%dx
+ mov $0x0604,%ax
+ out %ax,%dx
+ mov $0x0f02,%ax
+ out %ax,%dx
+ mov $0x3d4,%dx
+ mov $0x0014,%ax
+ out %ax,%dx
+ mov $0xe317,%ax
+ out %ax,%dx
+ xor %di,%di
+ mov $0x0101,%ax
+ mov $8000,%cx
+ rep stosw
+ mov $0x0202,%ax
+ mov $8000,%cx
+ rep stosw
+ call pause
+ mov $0x3d4,%dx
+ mov $0x3e0c,%ax
+ out %ax,%dx
+ mov $0x800d,%ax
+ out %ax,%dx
+ call pause
+ mov $0x3c8,%dx
+ mov $2,%al
+ out %al,%dx
+ inc %dx
+ mov $63,%al
+ out %al,%dx
+ xor %al,%al
+ out %al,%dx
+ mov $63,%al
+ out %al,%dx
+ call pause
+ mov $0x4f02,%ax
+ mov $0x103,%bx
+ int $0x10
+ cmp $0x004f,%ax
+ jne fail
+ mov $0xa000,%ax
+ mov %ax,%es
+ xor %di,%di
+ mov $0x0909,%ax
+ mov $800,%cx
+ rep stosw
+ call pause
+ mov $3,%ax
+ int $0x10
+ mov $0xb800,%ax
+ mov %ax,%es
+ movw $0x1fc9,%es:0
+ call pause
+ mov $0x4c00,%ax
+ int $0x21
+pause:
+ xor %ax,%ax
+ int $0x16
+ ret
+fail:
+ mov $0x4c01,%ax
+ int $0x21

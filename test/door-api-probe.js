@@ -1,0 +1,2 @@
+// Generated from test/door-api.S by scripts/door-api-build.mjs
+export const apiProbe = Buffer.from('u1RBuADWzS89/9YPhaAAgfkAAQ+FmAC/wQG6AQAxybgC1s0vg/gED4WEAIP5AHV/gD7BAaV1eL/+/7pAALgC1s0vg/gDdWgeuADwjtgx9rkBADHSuAnWzS8fg/gDdVC4/tbNL4P4AXVGvroBuQcAuAjWzS+FwHU3v8EBukAAuQMAuAfWzS+FwHUlg/kDdSCBPsEBANt1GIA+wwH/dRG4Cda5AwDNL4P4AnUEsEvrArBYuvgD7rgATM0hbWFwPQDb/6WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaU=', 'base64');

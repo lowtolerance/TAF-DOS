@@ -1,0 +1,5 @@
+0180693ad5d2da8b36e7d73b9b596dc3e9f900238e3de699976c0576875b878f https://deb.debian.org/debian/pool/main/n/nasm/nasm_2.16.01-1_amd64.deb
+01112d3b45ac9ab04a750488caadb8c4855d99d95c7713c807dc34649c8c7c88 https://ppa.launchpadcontent.net/tkchia/build-ia16/ubuntu/pool/main/b/binutils-ia16-elf/binutils-ia16-elf_2.39-20260423.22-ppa260423231~noble_amd64.deb
+9851af463a01e68b91d938150ff3d48b2804518b9ab322175e3cc4810964e0d9 https://ppa.launchpadcontent.net/tkchia/build-ia16/ubuntu/pool/main/g/gcc-ia16-elf/gcc-ia16-elf_6.3.0-20261227.07-ppa261227163~noble_amd64.deb
+2cfa1ed5161cf465d6bd6cbc65b9942a35b995e2424d8842433cfbeb254badc0 https://ppa.launchpadcontent.net/tkchia/build-ia16/ubuntu/pool/main/libi/libi86-ia16-elf/libi86-ia16-elf_20260727-stage1gcc6.3.0-20261227.07-binutils2.39-20260423.22-ppa261227163~noble_amd64.deb
+dd2ebe736bbe93ebd980bb9dff7deef800a34fed433c2180f2336668e76aea29 https://ppa.launchpadcontent.net/tkchia/build-ia16/ubuntu/pool/main/libn/libnewlib-ia16-elf/libnewlib-ia16-elf_2.4.0-20261227.07-stage1gcc6.3.0-20261227.07-binutils2.39-20260423.22-ppa261227163~noble_amd64.deb
