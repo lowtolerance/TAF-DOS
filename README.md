@@ -2,7 +2,7 @@
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
-**New in D9** — [Suspend and resume](docs/resume.md) a private serial or VGA session. Resume the same program on a different display tier, including ANSI 16. The included FreeDOS probe checks two successive restores, custom fonts, keyboard input and disk writes.
+**New in D10** — The [personal FreeDOS desktop](docs/desktop.md) brings a real command prompt, Files and up to nine shortcuts to a private C drive. Suspend a program and resume it on a different display tier, including ANSI 16.
 
 ## Get started
 
@@ -17,6 +17,8 @@ npm test
 ```
 
 On Windows, build the guest files on Linux or WSL2 and copy `boot.img` and `HIMEMX.EXE` into a local folder. Set `$env:TAF_DOS_SOURCE_DIR = (Resolve-Path .\guest-output).Path` in PowerShell before setup. To provision offline, put the two pinned firmware files in that folder as well and have the locked dependencies available locally. Setup verifies each asset. The runtime works offline.
+
+After setup, try the desktop in an ANSI terminal with `node examples/desktop.mjs`. Press **C** for FreeCOM, **F** for Files or **1** for the guide. **F11** suspends. **Q** saves from the desktop.
 
 To try a DOS shell on a disposable copy of a program, run `node scripts/console.js --copy ../offline-game`. The [console guide](docs/console.md) explains exit and optional writeback.
 

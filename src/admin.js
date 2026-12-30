@@ -34,9 +34,13 @@ function readTree(path, profile, checkProgram=true) {
   const entries = snapshot(path);
   makeDisk(entries.values());
   if (checkProgram) {
-    const command = profile.command.trim().split(/\s+/)[0];
-    const key = [profile.cwd,command].filter(Boolean).join('/').split(/[\\/]/).map(shortName).join('/');
-    if (!entries.get(key)?.data?.length) throw Error('Missing or empty DOS program: '+command);
+    // The desktop itself lives on D:. Only its optional shortcuts need
+    // installation checks on the C: seed. An empty menu is valid.
+    const programs = profile.desktopPaths ?? [profile.command.trim().split(/\s+/)[0]];
+    for (const command of programs) {
+      const key = [profile.cwd,command].filter(Boolean).join('/').split(/[\\/]/).map(shortName).join('/');
+      if (!entries.get(key)?.data?.length) throw Error('Missing or empty DOS program: '+command);
+    }
   }
   const hash = createHash('sha256');
   let bytes = 0;

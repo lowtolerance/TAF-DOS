@@ -7,6 +7,7 @@ export { recoverWorld } from './shared-journal.js';
 import { createApiDispatcher } from './door-api.js';
 import {slot} from './session-state.js';
 import { fork } from 'node:child_process';
+import {desktopProfile} from './desktop.js';
 
 // Each call owns one VM. Resolve only after the worker has actually exited.
 // The caller owns startup and session deadlines, plus the exclusive game slot.
@@ -200,4 +201,20 @@ export async function runMaintenance({timeoutMs=45*60000,...profile}) {
     if (expired) throw Error('DOS maintenance timed out');
     if (error) throw Object.assign(Error(error),{exitCode:job.exitCode});
   } finally { clearTimeout(timer); }
+}
+
+// Use a dedicated authenticated private drive and the normal TAF-VGA path.
+export function startTafDesktop(options) {
+  const guest=startTafDos(desktopProfile(options));
+  const key=guest.key;
+  // Keep the advertised session keys functional even on a minimal host.
+  // Hosts that consume these locally may call suspend() / kill() directly.
+  guest.key=(name,mods={})=>{
+    if (typeof name==='string' && /^f1[12]$/i.test(name)) {
+      if (mods.down===false) return;
+      return name.endsWith('1') ? guest.suspend() : guest.kill();
+    }
+    return key(name,mods);
+  };
+  return guest;
 }
