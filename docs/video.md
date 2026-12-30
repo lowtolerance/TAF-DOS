@@ -33,6 +33,14 @@ The host supplies the drawing functions. Text frames have width and height in ce
 - `guest.setFPS(n)` selects 1–30 frames per second. Only one frame can await a host acknowledgement. Keep callbacks synchronous and brief.
 - `await guest.inspect()` returns printable rows, a graphics preview or null. Authorize this separately from joining a game. The screen can contain private data.
 
+## Idle programs
+
+Many DOS programs wait for a key by calling INT 16h in a loop, which would hold a host CPU core per session. VGA sessions without sound load `D:\TAFIDLE.COM`. It halts the guest until the next interrupt after 64 empty key checks, but only when the host agrees that the checks ran back to back and that no new frame was captured for at least 300 ms. Keys, mouse packets and the 18.2 Hz clock wake it. A program that draws or computes between key checks keeps its full speed.
+
+Pass `idleKeys: false` if a program misbehaves, or `idleKeys: true` to use it in a session with `sound: true`. It does not help programs that hook IRQ 1, poll only the mouse or keep redrawing the screen while they wait. The reserved name `TAFIDLE.COM` must not appear in the caller's drop files.
+
+`idleHalt` now defaults to 3, so a program that releases its time slice through INT 2Fh, AX=1680h also sleeps. It used to default to 1, which ignored that call. The setting is part of the boot disk, so run `npm run preboot` again, with and without `-- --video`. Sessions suspended under the old default cannot resume unless the host passes `idleHalt: 1`.
+
 ## Presenting a frame
 
 Import `paintDosCells` and `pixelsFor` from `./src/dos-render.mjs`. Your host owns the terminal screen, color mapping, queue and permissions. The runtime never needs a direct connection to a terminal.

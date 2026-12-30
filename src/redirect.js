@@ -2,6 +2,7 @@
 export const driver = Buffer.from('b82135cd21891e32018c063401b82f35cd21891e36018c063801ba3a01b82f25cd21ba5401b82125cd21ba2000b80031cd2100000000000000003d001075105589e5528cca3956045a5d7603b0ffcf2eff2e36019c84e4740f80fc39725580fc6c775080fc4b744b9d665066529c1e0660b4629c2eff1e320153b42f9c2eff1e32010653b4199c2eff1e3201508cd0660fb7c066c1e004660fb7d46601d0ba040566efec83c40884c061071f740b9d83c408cf9d2eff2e32019d665a66582eff2e3201','hex');
 import { deserialize } from 'node:v8';
 import { posix } from 'node:path';
+import { randomBytes } from 'node:crypto';
 
 const stamp=t=>[(t.getHours()<<11)|(t.getMinutes()<<5)|(t.getSeconds()>>1),
   ((t.getFullYear()-1980)<<9)|((t.getMonth()+1)<<5)|t.getDate()];
@@ -113,6 +114,25 @@ export function redirect(vm,{port,signal,revoked},cwd,metrics) {
         if (name.length>63) throw 3;
         vm.write_memory(Buffer.from(name+'\0','ascii'),ds+si);
         return ok(0x100);
+      }
+      if (fn===0x5a) {
+        // Create a uniquely named file in the shared folder, and append its
+        // name to the caller's path. DOS reserves 13 bytes there for it.
+        const start=ds+dx, dir=path(start);
+        if (dir===undefined) return;
+        const end=start+mem.subarray(start,start+128).indexOf(0);
+        const slash=end>start && !/[\\/:]/.test(String.fromCharCode(mem[end-1])) ? '\\' : '';
+        if (end+slash.length+13>mem.length || (dx&65535)+end-start+slash.length+13>0x10000) throw 3;
+        const id=available();
+        for (let attempt=0;;attempt++) {
+          const name=randomBytes(4).toString('hex').toUpperCase();
+          try { call('open',{key:dir?dir+'/'+name:name,id,mode:2,create:2}); }
+          catch (e) { if (e!==80 || attempt>=15) throw e; continue; }
+          handles.set(id,{inherit:true,pos:0});
+          tag(id,true);
+          vm.write_memory(Buffer.from(slash+name+'\0','ascii'),end);
+          return ok(id);
+        }
       }
       if ([0x39,0x3a,0x3b,0x3c,0x3d,0x5b,0x41,0x43,0x56,0x4e,0x6c].includes(fn)) {
         const key=path(ds+(fn===0x6c?si:dx));

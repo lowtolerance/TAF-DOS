@@ -9,6 +9,9 @@ const tmp = mkdtempSync(join(tmpdir(), 'taf-door-api-'));
 try {
   for (const [input, output, name] of [
     ['src/door-api.S', 'src/door-api-driver.js', 'apiDriver'],
+    ['src/idle-keys.S', 'src/idle-keys-driver.js', 'idleKeysDriver'],
+    ['test/idle-keys.S', 'test/idle-keys.js', 'idleKeysProbe'],
+    ['test/temp.S', 'test/temp.js', 'tempProbe'],
     ['examples/hello.S', 'test/door-api-hello.js', 'apiHello'],
     ['test/video.S', 'test/video.js', 'videoProbe'],
     ['test/modes.S', 'test/modes.js', 'modesProbe'],

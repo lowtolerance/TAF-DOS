@@ -36,7 +36,7 @@ export function openConsole(copy,{allowSave=false}={}) {
   const {image:floppy,drivers}=systemAssets({xms:true});
   const boot=makeFloppy(floppy,{
     ...drivers,
-    'FDCONFIG.SYS':lines('!SWITCHES=/F','!FILES=100','!IDLEHALT=1','DEVICE=A:\\HIMEMX.EXE',
+    'FDCONFIG.SYS':lines('!SWITCHES=/F','!FILES=100','!IDLEHALT=3','DEVICE=A:\\HIMEMX.EXE',
       'SHELL=A:\\COMMAND.COM /E:2048 /P=A:\\FDAUTO.BAT'),
     'FDAUTO.BAT':lines('@echo off','C:','cls',
       'echo TAF-DOS offline setup. Close your editor and type EXIT to finish.',

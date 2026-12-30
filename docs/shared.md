@@ -17,7 +17,7 @@ No guest receives a host filesystem path as a DOS mount.
 
 The resident TAFSHARE.COM driver extends the real-mode INT 21h adapter. It supports standard 8.3 handle I/O and searches,
 directory creation and removal, C: working directories, extended open/create
-(6Ch), duplicate (45h), selected forced duplicates (46h), commit (68h/6Ah),
+(6Ch), temporary file creation (5Ah), duplicate (45h), selected forced duplicates (46h), commit (68h/6Ah),
 timestamps, renames and byte-range locks (5Ch). An inherited handle shares
 its position and locks with the parent. Opening a private handle suppresses
 inheritance. A commit flushes the host file and keeps all aliases alive.
