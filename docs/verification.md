@@ -4,8 +4,8 @@ The standalone project was tested independently on December 30, 2026. Both insta
 
 | Standalone suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Linux x64, Node 24.24.0 | 103 | 0 | 0 |
-| Windows x64, Node 26.15.1 | 102 | 0 | 1 |
+| Linux x64, Node 24.24.0 | 111 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 110 | 0 | 1 |
 
 The Windows skip covers GNU x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
 
@@ -24,6 +24,8 @@ On Linux with GNU binutils also run the following.
 node scripts/door-api-build.mjs --check
 node scripts/fossil-build.mjs --check
 node scripts/extras-build.mjs --check
+node scripts/desktop-build.mjs --check
+node scripts/desktop-files-build.mjs --check
 ```
 
 | Area | What the tests demonstrate |
@@ -33,5 +35,6 @@ node scripts/extras-build.mjs --check
 | D7 · [Audio](audio.md) | Speaker, Sound Blaster, FM and MPU-401 UART synthesis checked in PCM |
 | D8 · [Virtual drives](virtual-disk.md) | Private and scratch disks, lease exclusion, seed and account binding, quota failure and recovery |
 | D9 · [Suspend](resume.md) | Two fresh VM restores with matching palette, indices, pixels, text, font and keyboard behavior, plus serial replay, single-use claims and disk persistence |
+| D10 · [Desktop](desktop.md) | Real FreeCOM writes, account isolation, paged directories, safe file operations, shortcut and prompt execution, graphics resume and rejection of a changed menu |
 
-Separately, a host adapter exercised ANSI 16 to ANSI 256 and truecolor to Kitty transitions using in-memory terminal transports. The browser controls were exercised on loopback using desktop and emulated touch input. Those host tests are maintained separately. Physical devices, subjective visual and audio quality, wide-area performance and endurance are outside these results.
+A separate host adapter moved one running desktop from ANSI 16 through ANSI 256, truecolor and Kitty using in-memory terminal transports. The local ANSI demo was exercised on a Linux pseudo-terminal through resize, guide launch, suspend, resume, save, reopen and forced stop. The browser controls were exercised on loopback using desktop and emulated touch input. Those host tests are maintained separately. Physical devices, subjective visual and audio quality, wide-area performance and endurance are outside these results.

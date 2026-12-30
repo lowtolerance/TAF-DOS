@@ -8,6 +8,7 @@ import { snapshot } from './storage.js';
 
 const magic=Buffer.from('TD8\x01'), header=68, sector=512, record=514;
 const MiB=1024**2;
+export const defaultQuotaBytes=8*MiB;
 function hash(...items) {
   const h=createHash('sha256');
   for (const item of items) h.update(item);
@@ -54,7 +55,7 @@ function store(directory,root,resourceDir) {
   return canonical;
 }
 function scope(directory,options,resourceDir) {
-  const {mode,owner,door,generation='',root,quotaBytes=8*MiB}=options??{};
+  const {mode,owner,door,generation='',root,quotaBytes=defaultQuotaBytes}=options??{};
   check(mode==='private' && Number.isSafeInteger(owner) && owner>0 &&
     typeof door==='string' && /^[A-Za-z0-9_-]{1,64}$/.test(door) &&
     typeof generation==='string' && generation.length<=256 &&
