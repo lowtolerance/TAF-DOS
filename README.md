@@ -2,7 +2,9 @@
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
-**New in D10** — The [personal FreeDOS desktop](docs/desktop.md) brings a real command prompt, Files and up to nine shortcuts to a private C drive. Suspend a program and resume it on a different display tier, including ANSI 16.
+**New in D11** — Use an opt-in [DOS network](docs/network.md) to link guests by COM1 cable, dial a virtual BBS or exchange IPX packets. Each room stays inside one host process.
+
+The D10 [personal FreeDOS desktop](docs/desktop.md) brings a real command prompt, Files and up to nine shortcuts to a private C drive. Suspend a program and resume it on a different display tier, including ANSI 16.
 
 ## Get started
 
@@ -31,6 +33,7 @@ To try a DOS shell on a disposable copy of a program, run `node scripts/console.
 | Personal workspace | [Private C drive](docs/virtual-disk.md) with optional [suspension](docs/resume.md) | Authenticate the caller and protect both stores |
 | Disposable demo | `virtualDisk: {mode:'scratch'}` | Prepare a trusted seed and discard changes at exit |
 | Multiplayer door | [Shared file broker](docs/shared.md) | Enforce seat limits and verify the game's locking behavior |
+| Linked DOS programs | [Virtual COM1 or IPX](docs/network.md) | Create a room, assign ports and close the room after the session |
 
 The runtime supplies frames, cell rendering helpers, RGB565 conversion and optional PCM. Your host handles terminal negotiation, encoding, network transport and user accounts. Start with ANSI 16 and CP437. Offer ANSI 256, truecolor or a pixel transport when supported. No BBS installation or paid service is required for the standalone tests.
 

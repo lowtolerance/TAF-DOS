@@ -1,0 +1,2 @@
+// Generated from src/ipx.S by scripts/ipx-build.mjs
+export const ipxDriver = Buffer.from('uC81zSGJHj0BjAY/AbgcNc0hiR5BAYwGQwG6RQG4LyXNIbpaAbh6Jc0humwBuBwlzSG6/QXB6gS4ADHNIQAAAAAAAAAAnD0AenUJnbD/Dge/YgHPnS7/Lj0B+ugZAOg6AM+c+ugQAOgxAJ3LnProKgCdLv8uQQEeBmZgjNBmD7fAZsHgBGYPt9RmAdC6EAVm72ZhBx/DAAAAAAAugD6WAQB1Si7GBpYBCB4GZmAujBaXAS6JJpkBjMiO0LzuBTHAu/7/6LH/hcB0D/yw/yb/XAT6Lv4OlgF15S6OFpcBLosmmQFmYQcfLsYGlgEAww==', 'base64');

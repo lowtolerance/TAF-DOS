@@ -9,7 +9,7 @@ import { installCalibrationClock } from './pit.js';
 import { apiDriver, installDoorApi } from './door-api.js';
 import { redirect } from './redirect.js';
 // The guest sees a boot floppy and two private in-memory disks. No host
-// filesystem mounts, network relay, browser terminal or shared writable image.
+// filesystem mounts, external network, browser terminal or shared writable image.
 import { workerData as input, parentPort } from 'node:worker_threads';
 import { makeDisk } from './disk.js';
 import { extraDisks } from './extras.js';
@@ -18,7 +18,9 @@ import { openGame, snapshot } from './storage.js';
 if (parentPort) await run(input,parentPort);
 export async function run(workerData,port) {
   const { tempDrive, resourceDir, fossil, maintenance, xms, channel, directory, drops, command, before, cwd } = workerData;
-  const {apiChannel,video,sound}=workerData;
+  const {apiChannel,video,sound,network}=workerData;
+  const {ipxDriver,installIpx}=network?.ipx ? await import('./ipx.js') : {};
+  const {installNetwork}=network ? await import('./network-guest.js') : {};
   const {installVideo}=video ? await import('./video.js') : {};
   const {installAudio}=sound ? await import('./audio.js') : {};
   const batch=lines('@echo off','C:', 'cd \\' + cwd.replaceAll('/','\\'),
@@ -27,6 +29,7 @@ export async function run(workerData,port) {
     ...(resourceDir?['D:\\TAFRO.COM','if errorlevel 1 goto bad']:[]),
     ...(fossil?['A:\\FOSSIL.COM','if errorlevel 1 goto bad']:[]),
     ...(apiChannel?['D:\\TAFAPI.COM','if errorlevel 1 goto bad']:[]),
+    ...(ipxDriver?['D:\\TAFIPX.COM','if errorlevel 1 goto bad']:[]),
     ...(sound?['SET BLASTER=A220 I5 D1 H5 P330 T6']:[]),
     ...before, ...(channel?['A:\\TAFSHARE.COM','if errorlevel 1 goto bad']:[]),
     ...(video?['cls','echo TAF-SCREEN>COM2']:[]),
@@ -42,6 +45,7 @@ export async function run(workerData,port) {
       resources=[...snapshot(source).values()];
     }
     const entries=Object.entries(drops).map(([path,data])=>({path,data}));
+    if (ipxDriver) entries.push({path:'TAFIPX.COM',data:ipxDriver});
     if (apiChannel) entries.push({path:'TAFAPI.COM',data:apiDriver});
     entries.push({path:'TAFBOOT.BAT',data:batch});
     drop=makeDisk(entries,{small:true});
@@ -80,7 +84,7 @@ export async function run(workerData,port) {
     metrics.wait=metrics.calls=0;
     metrics.ops={};
   }
-  let files, restoreClock, pacing, display, disposeAudio, audioPending=0;
+  let link, files, restoreClock, pacing, display, disposeAudio, audioPending=0;
   let ready = false, ending = false, output = false, status = '', pending = [];
   function flush() {
     if(checkpoint && pending.length) history=Buffer.concat([history,Buffer.from(pending)]).subarray(-65536);
@@ -102,8 +106,10 @@ export async function run(workerData,port) {
     }
     vm.serial_set_data_set_ready(0,true);
     vm.serial_set_clear_to_send(0,true);
-    vm.serial_set_carrier_detect(0,true);
+    vm.serial_set_carrier_detect(0,!network?.serial);
+    if (network) link=installNetwork(vm,port,network,installIpx);
     ready = true;
+    if (!video) link?.start();
     port.postMessage({phase:resume?'restored':restored?'resumed':'boot'});
     if(resume) {
       output=true;
@@ -124,6 +130,7 @@ export async function run(workerData,port) {
       return;
     }
     if (!ready || ending) return;
+    if (m.net) { link?.receive(m.net);return; }
     if (m.suspend && checkpoint && output) {
       ending=true;
       pacing?.wake(true);
@@ -169,6 +176,7 @@ export async function run(workerData,port) {
       port.postMessage({phase:'connected'});
       // Video sessions use the history field for the original 8 KiB font.
       // Serial sessions still store their last 64 KiB of terminal output.
+      link?.start();
       history=display.start();
       return;
     }
@@ -178,6 +186,7 @@ export async function run(workerData,port) {
     const code=failure ? Number(failure[1]) : 0;
     const exitCode=Number.isInteger(code) && code>=(failure?1:0) && code<=255 ? code : null;
     ending = true;
+    link?.stop();
     setImmediate(() => finish().catch(error=>port.postMessage({bootError:error.message,blocked:true})));
     async function finish() {
       report('exit');

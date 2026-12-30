@@ -7,12 +7,14 @@ export { recoverWorld } from './shared-journal.js';
 import { createApiDispatcher } from './door-api.js';
 import {slot} from './session-state.js';
 import { fork } from 'node:child_process';
+import {bindNetwork} from './network.js';
+export {createDosNetwork} from './network.js';
 import {desktopProfile} from './desktop.js';
 
 // Each call owns one VM. Resolve only after the worker has actually exited.
 // The caller owns startup and session deadlines, plus the exclusive game slot.
 export function startTafDos({
-  directory, virtualDisk, checkpoint, drops={}, command, nodeFiles, shared=false, onPhase, tempDrive=false, resourceDir,
+  directory, virtualDisk, checkpoint, network, drops={}, command, nodeFiles, shared=false, onPhase, tempDrive=false, resourceDir,
   lowMemory=false, fossil=false, maintenance=false, warmBoot=false, files=100, buffers=20,
   idleHalt=1, xms=false, calibratePit=false, overlayMoves=false, paceSerial=false, maintenanceReads=false,
   cwd='', before=[], memsize=16, doorApi, display='serial', fps=15, onFrame, sound=false, onAudio,
@@ -40,19 +42,26 @@ export function startTafDos({
   const lock = virtualDisk!==undefined
     ? leaseDisk(directory,virtualDisk,{shared,nodeFiles,maintenance,checkpoint,resourceDir})
     : shared ? connect(directory) : scoped ? lockFiles(directory,['TAFVM.LCK']) : nodeFiles && lockFiles(directory,nodeFiles);
-  let worker, measurement, inspection, exitCode=null, ready=false;
+  let link, worker, measurement, inspection, exitCode=null, ready=false;
   try {
+    link=bindNetwork(network,{video,checkpoint,maintenance},send,()=>{
+      if (!killed && !saving && !ok) {
+        blocked=killed=true;
+        error='DOS UART queue overflow';
+        worker.kill('SIGKILL');
+      }
+    });
     worker = fork(new URL('./guest.js',import.meta.url),[],{
       serialization:'advanced',execArgv:lowMemory?['--liftoff-only']:[],env:process.env.TZ ? {TZ:process.env.TZ} : {},stdio:['ignore',process.env.TAF_DOS_PROFILE==='1'?'inherit':'ignore','inherit','ipc'],
     });
-  } catch (e) { lock?.release(); throw e; }
+  } catch (e) { link?.close(); lock?.release(); throw e; }
   function send(m) {
     if (worker.connected) worker.send(m,e=>{ if (e) worker.kill('SIGKILL'); });
   }
   let error = 'TAF-DOS stopped unexpectedly', ok = false, saving = false, killed = false, blocked = false, early207 = false;
   const done = new Promise(resolve => {
     const launch=entries=>send({
-      launch:true, virtualDisk:lock?.profile, checkpoint, apiEnabled:!!doorApi, video, fps, sound, profile:process.env.TAF_DOS_PROFILE==='1', files:entries, fossil, tempDrive, resourceDir,
+      launch:true, network:link?.profile, virtualDisk:lock?.profile, checkpoint, apiEnabled:!!doorApi, video, fps, sound, profile:process.env.TAF_DOS_PROFILE==='1', files:entries, fossil, tempDrive, resourceDir,
       lowMemory, maintenance, warmBoot, handles:files, buffers, idleHalt, xms, calibratePit,
       overlayMoves, paceSerial, maintenanceReads, shared, directory, drops, command, nodeFiles, cwd, before, memsize,
     });
@@ -72,6 +81,10 @@ export function startTafDos({
       });
     }
     worker.on('message', m => {
+      if (m.net) {
+        if (!killed && !saving && !ok) link?.receive(m.net);
+        return;
+      }
       if (Object.hasOwn(m,'screen')) {
         inspection?.resolve(m.screen);
         inspection=undefined;
@@ -120,6 +133,7 @@ export function startTafDos({
     });
     worker.on('error', e => { error = e.message; });
     worker.once('close', async (code,signal) => {
+      link?.close();
       inspection?.resolve(null);
       measurement?.resolve(null);
       measurement=undefined;
@@ -179,8 +193,8 @@ export function startTafDos({
       }
       return measurement.promise;
     },
-    write: bytes => {if(!suspending)send({bytes});},
-    drop: () => send({drop:true}),
+    write: bytes => {if(!suspending && !link?.profile.serial)send({bytes});},
+    drop: () => {link?.close(); send({drop:true});},
     kill() {
       // Never interrupt the local two-rename swap. The VM has already stopped.
       if (!saving) { killed = true; worker.kill('SIGKILL'); }
