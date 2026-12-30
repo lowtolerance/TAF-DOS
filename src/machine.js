@@ -15,7 +15,7 @@ import { DiskOverlay } from './overlay.js';
 
 export const lines = (...rows) => Buffer.from(rows.join('\r\n') + '\r\n','ascii');
 const image = name => ({buffer:Uint8Array.from(asset(name)).buffer});
-export function system({apiDriver='com',xms=false,maintenance=false,video=false,memsize=16,handles=100,buffers=20,idleHalt=1}={}) {
+export function system({apiDriver='com',xms=false,maintenance=false,video=false,memsize=16,handles=100,buffers=20,idleHalt=3}={}) {
   const {image,drivers}=systemAssets({xms,maintenance});
   const sysApi=apiDriver==='sys';
   const boot=makeFloppy(image,{
@@ -97,7 +97,7 @@ export function machine(sys,c,d,{warm=false,resume,capture,readOnlyStart,lowMemo
 
 // Only this operator-side routine writes clean boot images. Both hard disks are
 // newly formatted and empty. No caller, game directory or command is accepted.
-export async function preboot({xms=false,video=false,memsize=16,handles=100,buffers=20,idleHalt=1}={}) {
+export async function preboot({xms=false,video=false,memsize=16,handles=100,buffers=20,idleHalt=3}={}) {
   if(typeof video!=="boolean")throw Error("Invalid video option");
   if(typeof xms!=="boolean")throw Error("Invalid XMS option");
   if(!Number.isInteger(memsize)||memsize<1||memsize>64) throw Error('Invalid RAM');

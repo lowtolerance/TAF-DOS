@@ -5,6 +5,7 @@ import {deflateRawSync,inflateRawSync} from 'node:zlib';
 import {mkdirSync,lstatSync,readFileSync,linkSync,unlinkSync,writeFileSync} from 'node:fs';
 import {resolve,dirname,relative,isAbsolute,join,sep} from 'node:path';
 import {privateCheckpoint} from './virtual-disk.js';
+import {idleKeysDriver} from './idle-keys-driver.js';
 const digest=(...parts)=>{
   const hash=createHash('sha256');
   for(const p of parts) hash.update(p);
@@ -38,7 +39,7 @@ export function slot(options) {
   return location(options)?.path;
 }
 
-export function sessionState(options,sys,c,d) {
+export function sessionState(options,sys,c,d,legacy) {
   const loc=location(options);
   if(!loc)return;
   const {path,disk,vga}=loc;
@@ -49,7 +50,12 @@ export function sessionState(options,sys,c,d) {
   const fields=[disk?2:1,sys.id,checkpoint.owner,checkpoint.policy,resolve(options.directory),
     command,before,cwd,lowMemory,fossil,paceSerial,overlayMoves,calibratePit];
   if(disk) fields.push(disk.save,disk.sessions,disk.quotaBytes,revision,vga,c.length,d.length);
-  const binding=digest(JSON.stringify(fields),c);
+  // The frozen D: determines whether the guest has a resident keyboard
+  // driver. New VGA saves bind the switch and the exact driver image.
+  const profile=fields.slice();
+  if(vga && options.idleKeys!==undefined)
+    profile.push('idle-keys-v1',options.idleKeys ? digest(idleKeysDriver).toString('hex') : false);
+  let binding=digest(JSON.stringify(profile),c), legacySystem;
   function current() {
     if(disk && (slot(options)!==path || disk.revision()!==revision))
       throw Error('Private disk changed during DOS session');
@@ -59,7 +65,17 @@ export function sessionState(options,sys,c,d) {
   if(info) {
     if(!info.isFile()||info.nlink!==1||info.size>limit)throw Error('Invalid DOS session file');
     const bytes=readFileSync(path), body=bytes.subarray(32);
-    if(!digest(binding,body).equals(bytes.subarray(0,32)))throw Error('DOS session damaged or game changed');
+    const matches=()=>digest(binding,body).equals(bytes.subarray(0,32));
+    if(!matches()) {
+      // D9/D10 wrote the old tuple without a keyboard driver. Check the
+      // complete historical binding before inflating or consuming anything.
+      // Retain it for another suspend. Fresh boots use the new defaults.
+      if(!legacy) throw Error('DOS session damaged or game changed');
+      legacySystem=legacy();
+      fields[1]=legacySystem.id;
+      binding=digest(JSON.stringify(fields),c);
+      if(!matches()) throw Error('DOS session damaged or game changed');
+    }
     const payload=inflateRawSync(body,{maxOutputLength:limit});
     const length=payload.readUInt32LE(0);
     if((vga&&length!==8192)||length>65536||payload.length<=4+c.length+d.length+length)throw Error('Invalid DOS session lengths');
@@ -82,7 +98,7 @@ export function sessionState(options,sys,c,d) {
       claimed=true;
     }};
   }
-  return {image,save(memory,history){
+  return {image,legacySystem,save(memory,history){
     current();
     if((vga&&history.length!==8192)||history.length>65536||!memory.byteLength||4+c.length+d.length+history.length+memory.byteLength>limit)
       throw Error('Invalid DOS session lengths');

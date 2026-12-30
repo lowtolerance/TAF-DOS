@@ -108,8 +108,8 @@ function page(rows,quotaBytes=defaultQuotaBytes) {
 }
 
 export function desktopProfile(options) {
-  const {apps=[],directory,virtualDisk,checkpoint,onFrame,onPhase,fps,warmBoot,memsize,xms}=options;
-  const allowed=['apps','directory','virtualDisk','checkpoint','onFrame','onPhase','fps','warmBoot','memsize','xms'];
+  const {apps=[],directory,virtualDisk,checkpoint,onFrame,onPhase,fps,warmBoot,memsize,xms,idleKeys,idleHalt}=options;
+  const allowed=['apps','directory','virtualDisk','checkpoint','onFrame','onPhase','fps','warmBoot','memsize','xms','idleKeys','idleHalt'];
   if (Object.keys(options).some(k=>!allowed.includes(k)) || virtualDisk?.mode!=='private' ||
       !virtualDisk.generation || !checkpoint?.owner || !Array.isArray(apps) || apps.length>9)
     throw Error('Expected an isolated private desktop with an account generation, checkpoint and up to 9 apps');
@@ -123,7 +123,7 @@ export function desktopProfile(options) {
   // D: is frozen during suspension. A different menu must never silently
   // resume an old program or switch launchers under an existing caller.
   const revision=createHash('sha256').update(launcher).update(fileManager).digest('hex');
-  return {directory,virtualDisk,onFrame,onPhase,fps,warmBoot,memsize,xms,
+  return {directory,virtualDisk,onFrame,onPhase,fps,warmBoot,memsize,xms,idleKeys,idleHalt,
     checkpoint:{...checkpoint,policy:['desktop-1',revision,checkpoint.policy]},
     display:'vga',command:'D:\\DESK.COM',drops:{'DESK.COM':launcher,'FILES.COM':fileManager}};
 }

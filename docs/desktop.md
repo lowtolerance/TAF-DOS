@@ -59,7 +59,7 @@ export function openDesktop({ directory, disks, sessions, account, draw }) {
 }
 ```
 
-The sample assumes `TOOLS/EDIT.EXE` exists in the seed. Use `apps: []` for just Files and the prompt. Each of up to nine shortcuts takes a printable ASCII name of 1–27 characters and a relative DOS path of up to 60 characters ending in COM, EXE or BAT. The launcher changes into the containing directory before starting a program. The temporary D drive holds the boot batch, launcher and file manager. It contains no caller drop files.
+The sample assumes `TOOLS/EDIT.EXE` exists in the seed. Use `apps: []` for just Files and the prompt. Each of up to nine shortcuts takes a printable ASCII name of 1–27 characters and a relative DOS path of up to 60 characters ending in COM, EXE or BAT. The launcher changes into the containing directory before starting a program. The temporary D drive holds the boot batch, launcher, file manager and optional [keyboard idle driver](video.md#idle-programs). It contains no caller drop files.
 
 Forward keys through `guest.key(name, modifiers)`. F11 and F12 are reserved by this wrapper. Hosts may instead consume them and call `guest.suspend()` or `guest.kill()`. Release input on focus loss. Apply a host deadline and keep the admission slot until `await guest.done` resolves. A non-null result is an error. Only report suspension when the result is null and `guest.suspended` is true.
 

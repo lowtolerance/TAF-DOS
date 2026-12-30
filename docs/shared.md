@@ -17,7 +17,7 @@ No guest receives a host filesystem path as a DOS mount.
 
 The resident TAFSHARE.COM driver extends the real-mode INT 21h adapter. It supports standard 8.3 handle I/O and searches,
 directory creation and removal, C: working directories, extended open/create
-(6Ch), duplicate (45h), selected forced duplicates (46h), commit (68h/6Ah),
+(6Ch), temporary file creation (5Ah), duplicate (45h), selected forced duplicates (46h), commit (68h/6Ah),
 timestamps, renames and byte-range locks (5Ch). An inherited handle shares
 its position and locks with the parent. Opening a private handle suppresses
 inheritance. A commit flushes the host file and keeps all aliases alive.
@@ -67,7 +67,9 @@ Check whether the pending path is a file or directory.
   recovery procedure for its old and next subdirectories. The journal recovery
   function refuses directories.
 
-Use `node --test test/shared*.test.js test/world.test.js` from the standalone
+Temporary-file creation (INT 21h, AH=5Ah) appends an eight-character name in the shared directory. Supply space for a separator if needed and 13 bytes for the name and terminator. The returned path must fit the 127-byte DOS path limit. The broker supports CX=0 and CX=20h (archive). Requests for other attributes return access denied before creating a file.
+
+Use `node --test test/shared*.test.js test/world.test.js test/temp.test.js` from the standalone
 project after provisioning assets. Live tests run real FreeDOS probes for
 directory operations, extended opens, aliases, commits, child EXEC and shell
 redirection. The suite simulates an interrupted partial write and failed

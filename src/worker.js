@@ -8,6 +8,7 @@ import { accelerateOverlayMoves } from './movsw.js';
 import { installCalibrationClock } from './pit.js';
 import { apiDriver, installDoorApi } from './door-api.js';
 import { redirect } from './redirect.js';
+import { idleKeysDriver, installKeyIdle } from './idle-keys.js';
 // The guest sees a boot floppy and two private in-memory disks. No host
 // filesystem mounts, external network, browser terminal or shared writable image.
 import { workerData as input, parentPort } from 'node:worker_threads';
@@ -18,7 +19,7 @@ import { openGame, snapshot } from './storage.js';
 if (parentPort) await run(input,parentPort);
 export async function run(workerData,port) {
   const { tempDrive, resourceDir, fossil, maintenance, xms, channel, directory, drops, command, before, cwd } = workerData;
-  const {apiChannel,video,sound,network}=workerData;
+  const {apiChannel,video,sound,network,idleKeys}=workerData;
   const sysApi=workerData.apiDriver==='sys';
   const {ipxDriver,installIpx}=network?.ipx ? await import('./ipx.js') : {};
   const {installNetwork}=network ? await import('./network-guest.js') : {};
@@ -31,6 +32,7 @@ export async function run(workerData,port) {
     ...(fossil?['A:\\FOSSIL.COM','if errorlevel 1 goto bad']:[]),
     ...(sysApi?['if not exist TAF$ goto bad']:apiChannel?['D:\\TAFAPI.COM','if errorlevel 1 goto bad']:[]),
     ...(ipxDriver?['D:\\TAFIPX.COM','if errorlevel 1 goto bad']:[]),
+    ...(idleKeys?['D:\\TAFIDLE.COM','if errorlevel 1 goto bad']:[]),
     ...(sound?['SET BLASTER=A220 I5 D1 H5 P330 T6']:[]),
     ...before, ...(channel?['A:\\TAFSHARE.COM','if errorlevel 1 goto bad']:[]),
     ...(video?['cls','echo TAF-SCREEN>COM2']:[]),
@@ -48,6 +50,7 @@ export async function run(workerData,port) {
     const entries=Object.entries(drops).map(([path,data])=>({path,data}));
     if (ipxDriver) entries.push({path:'TAFIPX.COM',data:ipxDriver});
     if (apiChannel && !sysApi) entries.push({path:'TAFAPI.COM',data:apiDriver});
+    if (idleKeys) entries.push({path:'TAFIDLE.COM',data:idleKeysDriver});
     entries.push({path:'TAFBOOT.BAT',data:batch});
     drop=makeDisk(entries,{small:true});
     extras=tempDrive||resources ? extraDisks(drop,resources) : null;
@@ -64,10 +67,12 @@ export async function run(workerData,port) {
     await new Promise(()=>{});
   }
   const sys=system(workerData);
-  const checkpoint=sessionState(workerData,sys,game.disk,drop);
+  const legacy=workerData.legacyHalt===undefined ? undefined :
+    ()=>system({...workerData,idleHalt:workerData.legacyHalt});
+  const checkpoint=sessionState(workerData,sys,game.disk,drop,legacy);
   const resume=checkpoint?.image;
   let history=resume?.history??Buffer.alloc(0);
-  const {vm,launch,disk,drop:dropDisk,restored}=machine(sys,game.disk,extras?.disk??drop,{
+  const {vm,launch,disk,drop:dropDisk,restored}=machine(checkpoint?.legacySystem??sys,game.disk,extras?.disk??drop,{
     resume,
     warm:workerData.warmBoot&&!extras&&!sysApi,readOnlyStart:extras?.readOnlyStart,lowMemory:workerData.lowMemory,
   });
@@ -94,6 +99,7 @@ export async function run(workerData,port) {
   }
   function initialize(){
     if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame}));
+    if (idleKeys && !checkpoint?.legacySystem) installKeyIdle(vm.v86.cpu,()=>display.quiet());
     if (sound) disposeAudio=installAudio(vm,pcm=>{
       if (audioPending<4) { audioPending++; port.postMessage({audio:pcm}); }
     });

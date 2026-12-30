@@ -83,7 +83,7 @@ export function inputFor(vm) {
 
 export function installVideo(vm,fps,emit) {
   const capture=captureVga(vm), input=inputFor(vm), pad=gamePort(vm.v86.cpu);
-  let pending=false, timer, acknowledged;
+  let pending=false, timer, acknowledged, changed=performance.now(), settle=300;
   function inspect() {
     const frame=capture.current();
     if (!frame) return null;
@@ -101,10 +101,13 @@ export function installVideo(vm,fps,emit) {
     const frame=capture.read();
     if (!frame) return;
     pending=true;
+    changed=performance.now();
     emit(frame);
   }
   function rate(n) {
     clearInterval(timer);
+    // A slow capture rate needs longer to notice that the guest is drawing.
+    settle=Math.max(300,2000/n);
     timer=setInterval(tick,Math.ceil(1000/n));
   }
   return {
@@ -115,6 +118,7 @@ export function installVideo(vm,fps,emit) {
       return baseline;
     },
     inspect,
+    quiet(){ return !pending && performance.now()-changed>=settle; },
     handle(m) {
       if (m.videoAck) {
         pending=false;

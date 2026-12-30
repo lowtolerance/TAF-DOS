@@ -9,6 +9,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { wait } from '../src/wait.js';
 import { driver } from '../src/redirect.js';
 import { desktopDriver } from '../src/desktop-driver.js';
+import { idleKeysDriver } from '../src/idle-keys-driver.js';
+import { idleKeysProbe } from './idle-keys.js';
+import { tempProbe } from './temp.js';
 import { fileManager } from '../src/desktop-files.js';
 
 const supported=process.platform==='linux' && process.arch==='x64' &&
@@ -26,6 +29,9 @@ test('shared redirector and DOS guest probes match their assembly sources',
     }
     assert.deepEqual(build('../src/redirect.S'),driver);
     assert.deepEqual(build('../src/wait.S'),wait);
+    assert.deepEqual(build('../src/idle-keys.S'),idleKeysDriver);
+    assert.deepEqual(build('./idle-keys.S'),idleKeysProbe);
+    assert.deepEqual(build('./temp.S'),tempProbe);
     assert.deepEqual(build('../src/desktop.S'),desktopDriver);
     assert.deepEqual(build('../src/desktop-files.S'),fileManager);
     assert.ok(readFileSync(new URL('../scripts/scale.js',import.meta.url),'utf8').includes(build('../scripts/scale.S').toString('hex')));

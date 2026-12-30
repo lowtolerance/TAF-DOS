@@ -114,3 +114,26 @@ test('suspend and claim preserve committed TD8 and restore dirty C and D, then r
   assert.throws(()=>state(p,final.game.disk),/game changed/);
   assert.ok(existsSync(slot(p)));
 });
+
+test('legacy resume validates all original fields, preserves a second suspend and pins new drivers',t=>{
+  const p=setup(t), old={id:'old boot'}, current={id:'new boot'};
+  const read=(profile,sys,legacy)=>sessionState(profile,sys,Buffer.from('seed'),Buffer.from('drop'),legacy);
+  read(p,old).save(memory,font);
+  const vga={...p,idleKeys:true};
+  assert.throws(()=>read(vga,current),/game changed/);
+  assert.throws(()=>read({...vga,command:'OTHER.EXE'},current,()=>old),/game changed/);
+  assert.throws(()=>read({...vga,checkpoint:{...p.checkpoint,policy:['changed']}},current,()=>old),/game changed/);
+  const restored=read(vga,current,()=>old);
+  assert.equal(restored.legacySystem,old);
+  restored.image.claim();
+  restored.save(memory,font);
+  read(vga,current,()=>old).image.claim();
+  for (const idleKeys of [true,false]) {
+    const profile={...p,idleKeys};
+    read(profile,current,()=>old).save(memory,font);
+    assert.throws(()=>read({...p,idleKeys:!idleKeys},current,()=>current),/game changed/);
+    const same=read(profile,current,()=>old);
+    assert.equal(same.legacySystem,undefined);
+    same.image.claim();
+  }
+});
