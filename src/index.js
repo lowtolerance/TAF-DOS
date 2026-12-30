@@ -9,6 +9,8 @@ import {slot} from './session-state.js';
 import { fork } from 'node:child_process';
 import {bindNetwork} from './network.js';
 export {createDosApi} from './sdk.js';
+export {createDosCatalog} from './catalog.js';
+export {packDosPackage,inspectDosPackage} from './package.js';
 export {createDosNetwork} from './network.js';
 import {desktopProfile} from './desktop.js';
 

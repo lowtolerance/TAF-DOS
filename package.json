@@ -8,6 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "catalog": "node scripts/catalog.mjs",
+    "demo:catalog": "node scripts/catalog-demo.mjs",
     "sdk": "node scripts/sdk.mjs",
     "demo:sdk": "node scripts/sdk-demo.mjs",
     "setup": "node scripts/provision.js",

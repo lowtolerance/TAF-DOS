@@ -2,7 +2,9 @@
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
-**New in D12** — Boot with [TAF.SYS and the development kit](docs/sdk.md). Run `npm run demo:sdk` for a synthetic caller report, or export the DOS binaries and source bindings with `npm run sdk -- ../TAFKIT`.
+**New in D13** — [Package and install trusted DOS apps](docs/catalog.md), browse the ANSI 16 catalog and roll back an update. After setup, run `npm run demo:catalog` to play Signal Run, browse the Night Ledger or check the offline Caller Report. See the [roadmap](docs/roadmap.md) for compatibility work including Windows 3.1.
+
+**D12** — Boot with [TAF.SYS and the development kit](docs/sdk.md). Run `npm run demo:sdk` for a synthetic caller report, or export the DOS binaries and source bindings with `npm run sdk -- ../TAFKIT`.
 
 **D11** — Use an opt-in [DOS network](docs/network.md) to link guests by COM1 cable, dial a virtual BBS or exchange IPX packets. Each room stays inside one host process.
 

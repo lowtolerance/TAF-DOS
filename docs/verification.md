@@ -4,8 +4,8 @@ The standalone project was tested independently on December 30, 2026. Both insta
 
 | Standalone suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Linux x64, Node 24.24.0 | 141 | 0 | 0 |
-| Windows x64, Node 26.15.1 | 139 | 0 | 2 |
+| Linux x64, Node 24.24.0 | 166 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 164 | 0 | 2 |
 
 The two Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
 
@@ -43,13 +43,16 @@ node scripts/network-serial-build.mjs --check
 | D10 · [Desktop](desktop.md) | Real FreeCOM writes, account isolation, paged directories, safe file operations, shortcut and prompt execution, graphics resume and rejection of a changed menu |
 | D11 · [Networking](network.md) | Two FreeDOS guests, binary COM1 exchange over cable and modem, IPX discovery, broadcast and directed replies, room isolation and cleanup |
 | D12 · [Development kit](sdk.md) | FreeDOS boot driver, status report, isolated clipboard round trip, revoked grants, COM1 isolation and final VGA frame delivery at one frame per second |
+| D13 · [Package catalog](catalog.md) | Deterministic archives, tamper rejection, stale reviews, pinned versions, grant checks, update and rollback, isolated saves, narrow layouts and actual launches of all three demo apps |
 
 For the additional display check, make the optional host package
-`@lowtolerance/taf` available and run `node scripts/network-tiers.mjs` and `node scripts/sdk-tiers.mjs`.
+`@lowtolerance/taf` available and run `node scripts/network-tiers.mjs`, `node scripts/sdk-tiers.mjs` and `node scripts/catalog-tiers.mjs`.
 We used TAF revision `1b16045`. Both operating systems verified the
 modem exchange and the SDK caller report using in-memory ANSI 16, ANSI 256, truecolor and Kitty
 transports. The check compares decoded RGB pixels and returns to text
 after releasing graphics.
+
+On both systems the catalog test installed a Caller Report update with a custom font and synthetic identity, rejected a stale selection and played Signal Run to the successful rescue. It verified ANSI 16, ANSI 256, truecolor and Kitty, including 364,800 decoded Kitty pixels. The standalone test exercises in-memory host transports. It does not negotiate IDX1 over a network. A Linux 80×25 pseudo-terminal also ran the interactive browser from search through launch, a completed rescue, the offline report and return to the catalog.
 
 The D12 tests ran FreeDOS guests on Windows and Linux hosts. The assembly examples ran inside FreeDOS. The C, Pascal and BASIC bindings were checked for API constant parity. Their native DOS compilers were unavailable.
 

@@ -1,0 +1,25 @@
+# TAF-DOS roadmap
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| D10 | [Personal FreeDOS desktop](desktop.md), command prompt, files and shortcuts | Experimental |
+| D11 | [Virtual UART, modem and IPX](network.md) | Experimental |
+| D12 | [TAF.SYS, TAF.COM and developer bindings](sdk.md) | Experimental |
+| D13 | [Application packages, local catalog and rollback](catalog.md) | Experimental |
+| D14 | Measure boot, frame and input costs. Qualify a broader range of DOS software and document workarounds | Planned |
+| D15 | Multiplayer and endurance qualification with isolated disposable worlds | Planned |
+| D16 | Windows 3.1 compatibility study | Planned |
+
+## D16 goals
+
+Start with a caller-owned private disk and installation media supplied by
+the operator under their own license. Check whether Windows 3.1 can install,
+start in standard mode, use VGA and mouse input, run a small application,
+save a document, exit to DOS and reopen that document. Exercise ANSI 16
+first and record the limitations of a graphical desktop over a terminal.
+Treat 386 enhanced mode, drivers and networking as separate compatibility
+questions. Keep original installation media and personal disks private.
+
+Running a FreeDOS guest on a Windows host does not demonstrate Windows
+3.1 running inside the guest. The project ships no Windows media and
+makes no current Windows 3.1 compatibility claim.
