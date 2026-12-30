@@ -39,7 +39,7 @@ Many DOS programs wait for a key by calling INT 16h in a loop, which would hold 
 
 Pass `idleKeys: false` if a program misbehaves, or `idleKeys: true` to use it in a session with `sound: true`. It does not help programs that hook IRQ 1, poll only the mouse or keep redrawing the screen while they wait. The reserved name `TAFIDLE.COM` must not appear in the caller's drop files.
 
-`idleHalt` now defaults to 3, so a program that releases its time slice through INT 2Fh, AX=1680h also sleeps. It used to default to 1, which ignored that call. The setting is part of the boot disk, so run `npm run preboot` again, with and without `-- --video`. Sessions suspended under the old default cannot resume unless the host passes `idleHalt: 1`.
+`idleHalt` now defaults to 3, so a program that releases its time slice through INT 2Fh, AX=1680h also sleeps. It used to default to 1, which ignored that call. The setting is part of the boot disk, so run `npm run preboot` again, with and without `-- --video`. Sessions suspended under the old default cannot resume unless the host passes `idleHalt: 1`. `startTafDesktop` does not accept that option, so finish or discard suspended desktops before updating.
 
 ## Presenting a frame
 
