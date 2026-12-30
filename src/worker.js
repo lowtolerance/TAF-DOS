@@ -8,6 +8,7 @@ import { accelerateOverlayMoves } from './movsw.js';
 import { installCalibrationClock } from './pit.js';
 import { apiDriver, installDoorApi } from './door-api.js';
 import { redirect } from './redirect.js';
+import { idleKeysDriver, installKeyIdle } from './idle-keys.js';
 // The guest sees a boot floppy and two private in-memory disks. No host
 // filesystem mounts, network relay, browser terminal or shared writable image.
 import { workerData as input, parentPort } from 'node:worker_threads';
@@ -18,7 +19,7 @@ import { openGame, snapshot } from './storage.js';
 if (parentPort) await run(input,parentPort);
 export async function run(workerData,port) {
   const { tempDrive, resourceDir, fossil, maintenance, xms, channel, directory, drops, command, before, cwd } = workerData;
-  const {apiChannel,video,sound}=workerData;
+  const {apiChannel,video,sound,idleKeys}=workerData;
   const {installVideo}=video ? await import('./video.js') : {};
   const {installAudio}=sound ? await import('./audio.js') : {};
   const batch=lines('@echo off','C:', 'cd \\' + cwd.replaceAll('/','\\'),
@@ -27,6 +28,7 @@ export async function run(workerData,port) {
     ...(resourceDir?['D:\\TAFRO.COM','if errorlevel 1 goto bad']:[]),
     ...(fossil?['A:\\FOSSIL.COM','if errorlevel 1 goto bad']:[]),
     ...(apiChannel?['D:\\TAFAPI.COM','if errorlevel 1 goto bad']:[]),
+    ...(idleKeys?['D:\\TAFIDLE.COM','if errorlevel 1 goto bad']:[]),
     ...(sound?['SET BLASTER=A220 I5 D1 H5 P330 T6']:[]),
     ...before, ...(channel?['A:\\TAFSHARE.COM','if errorlevel 1 goto bad']:[]),
     ...(video?['cls','echo TAF-SCREEN>COM2']:[]),
@@ -43,6 +45,7 @@ export async function run(workerData,port) {
     }
     const entries=Object.entries(drops).map(([path,data])=>({path,data}));
     if (apiChannel) entries.push({path:'TAFAPI.COM',data:apiDriver});
+    if (idleKeys) entries.push({path:'TAFIDLE.COM',data:idleKeysDriver});
     entries.push({path:'TAFBOOT.BAT',data:batch});
     drop=makeDisk(entries,{small:true});
     extras=tempDrive||resources ? extraDisks(drop,resources) : null;
@@ -89,6 +92,7 @@ export async function run(workerData,port) {
   }
   function initialize(){
     if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame}));
+    if (idleKeys) installKeyIdle(vm.v86.cpu,()=>display.quiet());
     if (sound) disposeAudio=installAudio(vm,pcm=>{
       if (audioPending<4) { audioPending++; port.postMessage({audio:pcm}); }
     });
