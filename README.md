@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D22** — [Variable-width and multicolor HUDs](docs/proportional.md). Try `npm run designer -- --adaptive` for text over moving scenery.
+
 **D21** — [Bitmap fonts and graphical HUD OCR](docs/ocr.md). Try `npm run designer -- --ocr` for a changing VGA display with offline recognition.
 
 **D20** — [Semantic recognition and native HUDs](docs/hud.md). Try `npm run designer -- --hud` after designer setup. Optional TAF 1.8 suggestions stay in the editor.

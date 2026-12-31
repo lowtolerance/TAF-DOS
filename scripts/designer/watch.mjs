@@ -6,7 +6,35 @@ import {builtIn} from '../../src/bitmap-font.js';
 export const watchScene={title:'Coast Watch',description:'Press Enter to advance, then Enter to exit.',
   mode:'graphics',width:320,height:200,anchors:[{x:0,y:152,value:204},{x:319,y:175,value:204}]};
 
-export function watch() {
+// Three variable-length fields over a shifting wave pattern. Their boxes
+// are fixed in the profile, but there are no per-character positions.
+export const tideScene={...watchScene,title:'Tide Watch',hud:[
+  {role:'health',x:34,y:157,length:86,adaptive:{h:14,inks:[230,231]}},
+  {role:'ammo',x:194,y:157,length:32,adaptive:{h:14,inks:[230,231]}},
+  {role:'inventory',x:272,y:160,length:41,adaptive:{h:7,inks:[230,231]}}
+]};
+function tidePanel(pixels,second) {
+  for(let y=1;y<23;y++) for(let x=0;x<320;x++)
+    pixels[y*320+x]=112+(x+3*y+(second?19:0))%42;
+  function draw(x,y,text,scale) {
+    for (const ch of text) {
+      const mask=builtIn[ch];
+      for(let i=0;i<5;i++) {
+        const rows=Array.from({length:7},(_,j)=>mask[j*6+i]);
+        if(!rows.includes('1')) continue;
+        for(let j=0;j<7;j++) if(rows[j]==='1')
+          for(let a=0;a<scale;a++) for(let b=0;b<scale;b++)
+            pixels[(y+j*scale+a)*320+x+b]=j<3?231:230;
+        x+=scale;
+      }
+      x+=scale;
+    }
+  }
+  draw(2,5,'HP',2);draw(35,5,second?'019/100':'081/100',2);
+  draw(136,5,'AMMO',2);draw(195,5,second?'08':'11',2);
+  draw(242,8,'PACK',1);draw(273,8,second?'MAP':'OIL',1);
+}
+export function watch(adaptive=false) {
   const image=beacon().subarray(-64768, -48*320);
   const panel=(hp,ammo,item)=>{
     const pixels=Buffer.alloc(320*24,226);
@@ -31,6 +59,7 @@ export function watch() {
       for(let i=0;i<bits.length;i++) if(bits[i]==='1') pixels[(8+Math.floor(i/6))*320+x+i%6]=229;
       x+=6;
     }
+    if(adaptive) tidePanel(pixels,ammo==='09');
     pixels[23*320+1]=Number(ammo);
     return pixels;
   };

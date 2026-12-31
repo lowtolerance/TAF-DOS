@@ -92,9 +92,10 @@ export function describeFrame(frame,profile) {
     for (let x=0;x<m.length;x++) if (indices[m.y*width+m.x+x]===m.index) filled++;
     lines.push(m.label+' '+Math.round(100*filled/m.length)+'%');
   }
-  const hud=readHud(s.hud??[],frame,read);
+  const diagnostics=[];
+  const hud=readHud(s.hud??[],frame,read,diagnostics);
   const plain=[title,description,...hud.map(a=>a.label+" "+a.value),...lines,...actions.map(a=>'['+a.key+'] '+a.label)].join('\n');
-  return {title,description,lines,actions,focus,colors:s.colors,plain,...(s.hud?{hud}:{})};
+  return {title,description,lines,actions,focus,colors:s.colors,plain,...(s.hud?{hud}:{}),...(diagnostics.length?{diagnostics}:{})};
 }
 
 // Keep the palette and crop RGBA and indexed planes together. The host

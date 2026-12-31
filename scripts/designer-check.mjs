@@ -164,6 +164,55 @@ try {
     assert.equal(await p.locator('figure canvas:nth-of-type(2):visible').count(),4);
     console.log('D21 bitmap detection, labeled font training, export, fresh offline launch and HUD updates passed');
   });
+  const tideFile=join(directory,'tide.tafdos');
+  await check({adaptive:true},async p=>{
+    async function select(x,w) {
+      for(const [id,v] of Object.entries({x,y:157,w,h:14})) {
+        await p.fill('#'+id,String(v));
+        await p.locator('#'+id).blur();
+      }
+    }
+    assert.match(await p.textContent('#scores'),/health 100%/);
+    await p.click('#bitmap summary');
+    assert.ok(await p.isChecked('#proportional'));
+    await p.click('#collect');
+    await p.waitForFunction(()=>document.querySelector('#count').textContent.startsWith('1 /'));
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 019/100'));
+    await select(67,44);
+    await p.fill('#inks','1');
+    await p.click('#infer');
+    await p.waitForFunction(()=>document.querySelector('#inks').value==='230,231');
+    await select(34,86);
+    await p.fill('#sampleText','019/100');
+    await p.click('#train');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('variable'));
+    await p.click('#collect');
+    await p.click('#generate');
+    await p.waitForSelector('#report:visible');
+    await p.click('#recall');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 081/100'));
+    await select(34,86);
+    await p.fill('#sampleText','081/100');
+    await p.click('#train');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Learned 5'));
+    await p.click('#bindFont');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Bound health'));
+    const download=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await download).saveAs(tideFile);
+    const fields=inspectDosPackage(readFileSync(tideFile)).manifest.enhancement.scenes[0].hud;
+    assert.equal(Object.keys(fields.find(r=>r.role==='health').adaptive.glyphs).length,5);
+  });
+  await check({file:tideFile},async p=>{
+    await p.check('#narrow');
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 019/100'));
+    assert.match(await p.textContent('#guide'),/PACK MAP/);
+    assert.equal(await p.locator('figure canvas:nth-of-type(2):visible').count(),4);
+    assert.match(await p.textContent('#scores'),/health 100%/);
+    console.log('D22 background separation, proportional color training, export, 40-column offline relaunch passed');
+  });
   let called=0;
   const ai=await assistant(taf18,null,async function*(messages,{image}) {
     called++;

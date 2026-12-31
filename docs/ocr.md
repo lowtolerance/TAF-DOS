@@ -136,3 +136,5 @@ invalid regions, duplicate masks and all three built-in scales.
 The optional A9 tests used a synthetic provider. No live model accuracy,
 third-party game coverage, physical terminals or internet latency was
 evaluated.
+
+For variable widths or multicolor text, see [D22](proportional.md).

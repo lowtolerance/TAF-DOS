@@ -152,6 +152,8 @@ function refresh() {
       });
       $('pixel').textContent=result.tiers[3].rgb?'04　Kitty · RGB565':'04　Kitty · native text';
       $('guide').textContent=result.plain;
+      $('scores').textContent=result.diagnostics.map(d=>d.role+' '+d.confidence+'%'+
+        (d.accepted?'':' · hidden ('+d.reason+')')).join('  /  ');
       const match=result.plain?profile.scenes.findIndex(s=>s.title===result.plain.split('\n')[0] && s.description===result.plain.split('\n')[1]):-1;
       status(match<0?'No matching scene · showing original':match===index?'Matched · '+scene().title:'Earlier or different match · scene '+(match+1));
       $('pack').disabled=$('json').disabled=false;
@@ -159,7 +161,7 @@ function refresh() {
       if (current!==revision) return;
       status(e.message+' · check anchors and field limits');
       for (const c of [...canvases,...strips]) c.width=c.width;
-      $('guide').textContent='';
+      $('scores').textContent=$('guide').textContent='';
     }
   },65);
 }
@@ -185,6 +187,10 @@ function loadFrame(next) {
   $('source').width=base.width;$('source').height=base.height;
   select({x:0,y:0,w:width,h:mode==='text'?1:height});
   if (!profile) {
+    if(m.enhancement?.scenes.some(s=>s.hud?.some(a=>a.adaptive))) {
+      $('proportional').checked=true;
+      setMode();
+    }
     const v=m.version.split('.').map(Number);v[2]++;
     $('version').value=v.join('.');
     profile=m.enhancement||{version:1,scenes:[draft()]};
@@ -260,25 +266,43 @@ function resetFont() {
   trained=null;
   $('fontInfo').textContent='Built-in alphabet';
 }
-for (const id of ['ink','paper','scale']) on(id,resetFont,'change');
+function setMode(){
+  resetFont();
+  $('adaptiveOptions').hidden=!$('proportional').checked;
+  $('fixedOptions').hidden=$('proportional').checked;
+}
+on('proportional',setMode,'change');
+on('infer',async()=>{
+  const id=selection,{inks}=await post('inks',{box:pick()});
+  if(id!==selection) return;
+  $('inks').value=inks.join(',');
+  resetFont();
+  status('Estimated '+inks.join(', ')+'. Verify before binding.');
+});
+for (const id of ['ink','paper','scale','inks']) on(id,resetFont,'change');
 on('forget',resetFont);
 async function bitmap(train) {
   sameMode();
   const id=selection,box=pick(),sample=train?$('sampleText').value:'';
   if(train && !sample) throw Error('Enter or review the exact characters in the selected row.');
   const font=trained??{w:6,h:7,scale:Number($('scale').value),ink:Number($('ink').value),paper:Number($('paper').value)};
-  const {rule,value}=await post('bitmap',{box,role:$('role').value,font,sample});
+  const proportional=$('proportional').checked;
+  const adaptive={inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
+    threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,
+    glyphs:trained?.glyphs};
+  const {rule,value,confidence}=await post(proportional?'adaptive':'bitmap',
+    {box,role:$('role').value,font,adaptive,sample});
   if(id!==selection) return;
   if(train) {
-    trained=rule.font;
-    $('fontInfo').textContent='Learned '+Object.keys(trained.glyphs).length+' glyphs · '+trained.w+' × '+trained.h;
+    trained=rule.adaptive??rule.font;
+    $('fontInfo').textContent='Learned '+Object.keys(trained.glyphs).length+' glyphs · '+(trained.w??'variable')+' × '+trained.h;
     $('sampleText').value='';
     return;
   }
   const next=(scene().hud??[]).filter(a=>a.x!==box.x||a.y!==box.y);
   if(next.length>=8) throw Error('Eight fields maximum.');
   edit(s=>{s.hud=[...next,rule];});
-  $('fontInfo').textContent='Bound '+rule.role+' · '+value;
+  $('fontInfo').textContent='Bound '+rule.role+' · '+value+(confidence===undefined?'':' · '+confidence+'%');
 }
 on('train',()=>bitmap(true));
 on('bindFont',()=>bitmap(false));

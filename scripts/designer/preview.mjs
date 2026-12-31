@@ -51,7 +51,7 @@ export function preview(frame,{profile,mode='enhanced',narrow=false}) {
   const classic=reading || mode==='original'?source:contrastFrame(source,view);
   const strip=mode==='enhanced'?hudCells(view,cols):null;
   const hud=strip && [16,256,'truecolor','truecolor'].map(c=>cells(strip,c,cols,strip.height));
-  return {hud,plain:view?.plain??'',profile:checked,
+  return {hud,diagnostics:view?.diagnostics??[],plain:view?.plain??'',profile:checked,
     tiers:[cells(classic,16,cols,rows),cells(source,256,cols,rows),
       cells(source,'truecolor',cols,rows),reading?cells(source,'truecolor',cols,rows):bitmap(source)]};
 }
