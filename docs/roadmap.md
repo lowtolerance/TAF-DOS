@@ -19,6 +19,7 @@
 | D23 | [Touching glyphs and shared ink colors](joined.md) | Experimental |
 | D24 | [Overlapping glyphs and dense tiled backgrounds](layers.md) | Experimental |
 | D25 | [Variable kerning over nonrepeating scenery](kerning.md) | Experimental |
+| D26 | [Variable-length HUDs and obscured glyphs](veil.md) | Experimental |
 
 ## D16 goals
 

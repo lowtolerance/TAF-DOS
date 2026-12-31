@@ -193,7 +193,9 @@ function loadFrame(next) {
       $('joined').checked=!!initial.joined;
       $('overlap').value=initial.overlap??0;
       $('kerning').value=initial.kerning?.join(',')??'';
-      $('glyphCount').value=initial.count??'';
+      $('glyphCount').value=String(initial.count??'');
+      $('covers').value=initial.covers?.join(',')??'';
+      $('fieldCopy').value=initial.copy?.join(',')??'';
       $('threshold').value=initial.threshold??95;
       $('tile').value=initial.tile?.join(',')??'';
       setMode();
@@ -295,11 +297,16 @@ async function bitmap(train) {
   const font=trained??{w:6,h:7,scale:Number($('scale').value),ink:Number($('ink').value),paper:Number($('paper').value)};
   const proportional=$('proportional').checked;
   const tile=$('tile').value.trim(),overlap=Number($('overlap').value);
-  const range=$('kerning').value.trim(),count=$('glyphCount').value;
+  const range=$('kerning').value.trim(),count=$('glyphCount').value.trim();
+  const covers=$('covers').value.trim(),copy=$('fieldCopy').value.trim();
+  const numbers=s=>s.split(',').map(n=>n.trim()?Number(n):null);
+  if(proportional && ((covers && !range) || (copy && !covers)))
+    throw Error('Overlay indices need kerning and count. A duplicate needs overlay indices.');
   if(proportional && (range||count) && (!range || !count || tile || overlap ||
       $('joined').checked || Number($('gap').value)))
     throw Error('Enter kerning and count together. Clear tile, overlap, touching and word gap.');
-  const adaptive={...(range?{kerning:range.split(',').map(s=>s.trim()?Number(s):null),count:Number(count)}:{}),
+  const adaptive={...(range?{kerning:numbers(range),count:count.includes(',')?numbers(count):Number(count),
+    ...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
     ...(tile?{tile:tile.split(',').map(s=>s.trim()?Number(s):null)}:{}),
     ...(overlap?{overlap}:{}),...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
     threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,

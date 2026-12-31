@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D26** — [Variable-length HUDs and obscured glyphs](docs/veil.md). Try `npm run designer -- --veil` for Veil Watch.
+
 **D25** — [Variable kerning over nonrepeating scenery](docs/kerning.md). Try `npm run designer -- --drift` for Drift Watch.
 
 **D24** — [Overlapping glyphs and dense tiled backgrounds](docs/layers.md). Try `npm run designer -- --storm` for Storm Watch.

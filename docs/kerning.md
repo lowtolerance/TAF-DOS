@@ -61,3 +61,5 @@ With FreeDOS provisioned, `node scripts/catalog-tiers.mjs` checks decoded
 ANSI 16, ANSI 256, truecolor and Kitty output in memory and native HUDs at
 80 and 40 columns. The browser suite rebinds health, exports and reopens
 the package offline. Tests cover the supplied demo and synthetic cases.
+
+For a count range, overlay colors or duplicate readings, see [D26](veil.md).

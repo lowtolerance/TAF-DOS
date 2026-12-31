@@ -165,6 +165,34 @@ try {
     console.log('D21 bitmap detection, labeled font training, export, fresh offline launch and HUD updates passed');
   });
   const tideFile=join(directory,'tide.tafdos');
+  const veilFile=join(directory,'veil.tafdos');
+  await check({veil:true},async p=>{
+    await p.click('#bitmap summary');
+    assert.equal(await p.inputValue('#kerning'),'0,2');
+    assert.equal(await p.inputValue('#glyphCount'),'5,7');
+    assert.equal(await p.inputValue('#covers'),'205');
+    assert.match(await p.textContent('#guide'),/HP 100\/100/);
+    for(const [id,v] of Object.entries({x:35,y:157,w:86,h:14,inks:'230,231'})) {
+      await p.fill('#'+id,String(v));
+      await p.locator('#'+id).blur();
+    }
+    await p.click('#bindFont');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Bound health'));
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 9/100'));
+    const download=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await download).saveAs(veilFile);
+  });
+  await check({file:veilFile},async p=>{
+    await p.check('#narrow');
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 9/100'));
+    assert.match(await p.textContent('#guide'),/PACK ROPE/);
+    assert.equal(await p.locator('figure canvas:nth-of-type(2):visible').count(),4);
+    assert.match(await p.textContent('#scores'),/health 97%/);
+    console.log('D26 variable counts and overlays, export, 40-column offline relaunch passed');
+  });
   const driftFile=join(directory,'drift.tafdos');
   await check({drift:true},async p=>{
     await p.click('#bitmap summary');

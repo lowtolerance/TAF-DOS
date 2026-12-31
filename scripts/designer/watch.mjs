@@ -34,7 +34,12 @@ export const driftScene={...tideScene,title:'Drift Watch',hud:tideScene.hud.map(
   ...r,x:r.x+1,adaptive:{...r.adaptive,kerning:[-1,2],count:[7,2,3][i],threshold:75,
     ...(r.role==='inventory'?{glyphs:letters}:{})}
 }))};
+export const veilScene={...tideScene,title:'Veil Watch',hud:tideScene.hud.map((r,i)=>({
+  ...r,x:r.x+1,adaptive:{...r.adaptive,kerning:[0,2],count:[[5,7],[1,3],[2,5]][i],
+    covers:[205],threshold:85,...(i===1?{copy:[135,157]}:{}),...(i===2?{glyphs:letters}:{})}
+}))};
 function tidePanel(pixels,second,joined) {
+  const veil=joined==='veil';
   const drift=joined==='drift';
   let seed=second?7391:2137;
   function scenery() {
@@ -43,11 +48,12 @@ function tidePanel(pixels,second,joined) {
   }
   const storm=joined==='storm' || joined==='ambiguous';
   for(let y=1;y<23;y++) for(let x=0;x<320;x++)
-    pixels[y*320+x]=drift ? scenery() : storm ? [230,231,132,231,230,123,145][(x%13+3*(y%4)+(second?4:0))%7] :
+    pixels[y*320+x]=veil ? 112+scenery()%42 : drift ? scenery() : storm ? [230,231,132,231,230,123,145][(x%13+3*(y%4)+(second?4:0))%7] :
       joined && (x+7*y+(second?13:0))%37===0 ? 230+(x%2) : 112+(x+3*y+(second?19:0))%42;
   function draw(x,y,text,scale) {
     let prior=0;
     for (const ch of text) {
+      if(veil && prior) x+=(prior+ch.charCodeAt(0))%3;
       if(drift && prior) x+=((prior+ch.charCodeAt(0))%4)-1;
       prior=ch.charCodeAt(0);
       const mask=builtIn[ch];
@@ -62,6 +68,20 @@ function tidePanel(pixels,second,joined) {
       if(storm) x--;
       else if(!joined) x+=scale;
     }
+  }
+  if(veil) {
+    draw(2,5,'HP',2);
+    draw(35,5,second?'9/100':'100/100',2);
+    draw(135,5,second?'24':'7',2);
+    draw(172,5,'A',2);
+    draw(195,5,second?'24':'7',2);
+    draw(242,8,'PACK',1);
+    draw(273,8,second?'ROPE':'OIL',1);
+    // An opaque bar interrupts health. A second overlay obscures an
+    // entire ammo digit, which also appears on the left instrument.
+    pixels.fill(205,10*320+35,10*320+53);
+    for(let y=5;y<19;y++) pixels.fill(205,y*320+195,y*320+205);
+    return;
   }
   draw(2,5,'HP',2);draw(35,5,second?'019/100':'081/100',2);
   draw(136,5,'AMMO',2);draw(195,5,second?'08':'11',2);

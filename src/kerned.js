@@ -7,13 +7,27 @@ export function readKerned({indices,width,height},{x,y,length,adaptive},alphabet
     x+length>width || y+h>height || length<1 || length>640) return reject('Invalid row');
   const colors=new Uint8Array(256),row=new Uint8Array(length*h);
   inks.forEach((v,i)=>{colors[v]=glyphs?i+1:1;});
-  const sums=[0];
+  const {covers=[],copy}=adaptive;
+  const variable=Array.isArray(count);
+  const [least,most]=variable?count:[count,count];
+  const sums=[0],blocked=[0];
+  if(copy && (copy[0]+length>width || copy[1]+h>height)) return reject('Invalid copy');
+  // Only a reviewed overlay color can erase a stroke. If there is a
+  // synchronized duplicate, check that its visible pixels agree first.
+  for(const c of covers) colors[c]=255;
   for(let i=0;i<length;i++) {
-    let n=0;
+    let n=0,b=0;
     for(let j=0;j<h;j++) {
       row[i*h+j]=colors[indices[(y+j)*width+x+i]];
-      if(row[i*h+j]) n++;
+      if(copy) {
+        const other=colors[indices[(copy[1]+j)*width+copy[0]+i]];
+        if(row[i*h+j]===255) row[i*h+j]=other;
+        else if(other!==255 && other!==row[i*h+j]) return reject('Copies disagree');
+      }
+      if(row[i*h+j]===255) b++;
+      else if(row[i*h+j]) n++;
     }
+    blocked.push(blocked[i]+b);
     sums.push(sums[i]+n);
   }
   const table=Object.entries(alphabet).map(([ch,s])=>({ch,mask:Uint8Array.from(s,Number),w:s.length/h}));
@@ -43,14 +57,16 @@ export function readKerned({indices,width,height},{x,y,length,adaptive},alphabet
     prefixes.sort((a,b)=>b.total-a.total);
     if(prefixes.length>2) prefixes.pop();
     seen.set(key,prefixes);
-    const final=value.length+1===count;
+    const final=value.length+1===most;
+    const canEnd=value.length+1>=least;
     for(const {ch,mask,w} of table) {
       if(--budget<=0) return;
       if(start+w>length || left>w) continue;
-      const low=final?0:Math.max(min,1-w,left-w);
-      const high=final?0:Math.min(max,length-start-w-1);
+      const low=final?0:Math.max(canEnd?Math.min(min,0):min,1-w,left-w);
+      const limit=Math.min(max,length-start-w-1);
+      const high=final?0:canEnd?Math.max(0,limit):limit;
       if(low>high) continue;
-      let hits=0,own=0,k=0;
+      let hits=0,own=0,hidden=0,k=0;
       // Test shorter advances first. Longer advances reuse the prefix.
       for(let gap=low;gap<=high;gap++) {
         const stop=(w+Math.min(0,gap))*h;
@@ -58,17 +74,22 @@ export function readKerned({indices,width,height},{x,y,length,adaptive},alphabet
           if(--budget<=0) return;
           const c=mask[k] || (k<left*h ? previous[previous.length-left*h+k] : 0);
           if(!c) continue;
+          if(row[start*h+k]===255) {hidden++;continue;}
           if(row[start*h+k]!==c) break;
           hits++;
           if(mask[k]) own++;
         }
         if(k<stop) break;
-        if(!own) continue;
+        if(!own || hidden>hits) continue;
         const end=start+w+gap;
+        if(gap>0 && blocked[end]-blocked[end-gap]>=h) continue;
         const extra=sums[end-Math.max(0,gap)]-sums[start]-hits;
-        const confidence=Math.min(weakest,Math.floor(100-40*extra/Math.max(1,stop-hits)));
-        if(final) record(value+ch,total+hits,confidence);
-        else visit(end,value+ch,mask,Math.max(0,-gap),total+hits,confidence);
+        const confidence=Math.min(weakest,Math.floor(100-40*extra/Math.max(1,stop-hits)
+          -40*hidden/(hits+hidden)));
+        // Never silently trim a trailing glyph or an unresolved overlay.
+        if(canEnd && gap===0 && (!variable || sums[end]===sums[length]) &&
+          blocked[end]===blocked[length]) record(value+ch,total+hits,confidence);
+        if(!final && gap>=min && gap<=limit) visit(end,value+ch,mask,Math.max(0,-gap),total+hits,confidence);
         if(budget<=0) return;
       }
     }

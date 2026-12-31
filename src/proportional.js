@@ -9,20 +9,32 @@ function check(ok) {if(!ok) throw Error('Invalid proportional OCR settings');}
 
 export function proportionalSpec(input) {
   check(input && Object.getPrototypeOf(input)===Object.prototype &&
-    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined','overlap','tile','kerning','count'].includes(k)));
+    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined','overlap','tile','kerning','count','covers','copy'].includes(k)));
   const {inks,h,threshold=95,space=0,glyphs}=input;
   check(Array.isArray(inks) && integer(inks.length,1,8) &&
     new Set(inks).size===inks.length && Array.from(inks).every(i=>integer(i,0,255)));
   check(integer(h,1,32) && integer(threshold,75,100) && integer(space,0,64));
   const spec={inks:[...inks],h,threshold,space};
   if(input.joined!==undefined) {check(typeof input.joined==='boolean');spec.joined=input.joined;}
-  if(input.kerning!==undefined || input.count!==undefined) {
-    const {kerning,count}=input;
+  if(['kerning','count','covers','copy'].some(k=>Object.hasOwn(input,k))) {
+    const {kerning,count,covers,copy}=input;
+    if(covers!==undefined) {
+      check(Array.isArray(covers) && integer(covers.length,1,8) &&
+        new Set(covers).size===covers.length &&
+        Array.from(covers).every(n=>integer(n,0,255) && !inks.includes(n)));
+      spec.covers=[...covers];
+    }
+    if(copy!==undefined) {
+      check(covers && Array.isArray(copy) && copy.length===2 &&
+        Array.from(copy).every(n=>integer(n,0,65535)));
+      spec.copy=[...copy];
+    }
     check(!space && !input.joined && input.tile===undefined && input.overlap===undefined &&
-      integer(count,1,40) && Array.isArray(kerning) && kerning.length===2 &&
+      (integer(count,1,40) || (Array.isArray(count) && count.length===2 &&
+        integer(count[0],1,40) && integer(count[1],count[0],40))) && Array.isArray(kerning) && kerning.length===2 &&
       integer(kerning[0],-4,8) && integer(kerning[1],kerning[0],8));
     spec.kerning=[...kerning];
-    spec.count=count;
+    spec.count=Array.isArray(count)?[...count]:count;
   }
   if(input.tile!==undefined || input.overlap!==undefined) {
     const {tile,overlap=0}=input;

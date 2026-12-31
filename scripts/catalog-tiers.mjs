@@ -1,4 +1,4 @@
-import {watch,watchScene,tideScene,surfScene,stormScene,driftScene} from './designer/watch.mjs';
+import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene} from './designer/watch.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -89,6 +89,10 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
     const driftFirst=draw(huds[11]),driftLast=draw(huds[12]);
     for(const part of ['HP 081/100','AMMO 11','PACK OIL']) assert.ok(driftFirst.includes(part),driftFirst);
     for(const part of ['HP 019/100','AMMO 08','PACK KEY']) assert.ok(driftLast.includes(part),driftLast);
+    const veilFirst=draw(huds[13]),veilLast=draw(huds[14]);
+    for(const part of ['HP 100/100','AMMO 7','PACK OIL']) assert.ok(veilFirst.includes(part),veilFirst);
+    for(const part of ['HP 9/100','AMMO 24','PACK ROPE']) assert.ok(veilLast.includes(part),veilLast);
+    assert.doesNotMatch(veilLast,/100\/100|PACK OIL/);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -242,9 +246,15 @@ try {
     assert.equal(v.hud.length,3);
     assert.ok(v.hud.every(r=>r.confidence>=75 && r.confidence<100));
   }
-  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two,dense.one,dense.two,free.one,free.two];
+  const veil=installDemo('veil',watch('veil'),veilScene);
+  const masked=await play(catalog,veil.app,readings());
+  for(const v of [masked.oneView,masked.twoView]) {
+    assert.equal(v.hud.length,3);
+    assert.ok(v.hud[0].confidence<100);
+  }
+  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two,dense.one,dense.two,free.one,free.two,masked.one,masked.two];
   const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40),hudCells(live.oneView,80),hudCells(live.twoView,40),
-    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40),hudCells(free.oneView,80),hudCells(free.twoView,40)];
+    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40),hudCells(free.oneView,80),hudCells(free.twoView,40),hudCells(masked.oneView,80),hudCells(masked.twoView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],
