@@ -73,8 +73,7 @@ function writeEntry(d, pos, name, node) {
 
 // Entries use slash-separated relative paths, with data === null for a
 // directory. Build the tree first so each directory can be sized once.
-export function makeDisk(entries, { small = false } = {}) {
-  const sectors = small ? SMALL : LARGE;
+function planDisk(entries,sectors) {
   // Keep the synthetic root (the .. entry of top-level directories)
   // deterministic across launches. Real file and directory times are retained.
   const root = { children: new Map(), first: 0, mtime:new Date(1980,0,1) };
@@ -99,9 +98,32 @@ export function makeDisk(entries, { small = false } = {}) {
     }
   }
   check(root.children.size <= ROOT_BYTES / 32, 'root directory full');
+  // Review and launch must agree on directory clusters, allocation order
+  // and file tails. Catalog inspection needs no 32 MiB backing image.
+  let next=2;
+  function reserve(dir) {
+    for (const node of dir.children.values()) {
+      const size=node.children ? (node.children.size+2)*32 : node.data.length;
+      node.first=size ? next : 0;
+      next+=Math.ceil(size/CLUSTER);
+      check(next<=limit(sectors),'out of space');
+      node.end=size ? next : 0;
+      if (node.children) reserve(node);
+    }
+  }
+  reserve(root);
+  return root;
+}
+
+export function checkDiskLayout(entries,{small=false}={}) {
+  planDisk(entries,small ? SMALL : LARGE);
+}
+
+export function makeDisk(entries,{small=false}={}) {
+  const sectors=small ? SMALL : LARGE;
+  const root=planDisk(entries,sectors);
   const d = Buffer.alloc(sectors * SECTOR);
   init(d, sectors);
-  let next = 2;
   function emit(dir, parent) {
     let pos = ROOT;
     if (parent) {
@@ -111,15 +133,12 @@ export function makeDisk(entries, { small = false } = {}) {
       pos += 64;
     }
     for (const [name, node] of dir.children) {
-      const size = node.children ? (node.children.size + 2) * 32 : node.data.length;
-      const end = next + Math.ceil(size / CLUSTER);
-      check(end <= limit(sectors), 'out of space');
-      node.first = size ? next : 0;
-      for (; next < end; next++) d.writeUInt16LE(next + 1 < end ? next + 1 : 0xffff, FAT + 2 * next);
+      for (let n=node.first;n<node.end;n++)
+        d.writeUInt16LE(n+1<node.end ? n+1 : 0xffff,FAT+2*n);
       writeEntry(d, pos, name, node);
       pos += 32;
       if (node.children) emit(node, dir);
-      else if (size) d.set(node.data, offset(node.first));
+      else if (node.first) d.set(node.data, offset(node.first));
     }
   }
   emit(root, null);

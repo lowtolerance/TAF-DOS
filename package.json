@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "compat": "node scripts/compat.mjs",
     "catalog": "node scripts/catalog.mjs",
     "demo:catalog": "node scripts/catalog-demo.mjs",
     "sdk": "node scripts/sdk.mjs",

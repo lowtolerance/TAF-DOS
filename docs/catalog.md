@@ -155,6 +155,18 @@ disk. A disk can retain guest changes to executables as well as documents.
 The digest authenticates the original seed only. Use scratch storage when
 every launch must start from that seed.
 
+## D14 launch settings
+
+`catalog.launch` now tries a matching clean boot snapshot by default.
+It can still cold boot without a snapshot. A session with the TAF.SYS
+driver boots from its own configuration. Pass `warmBoot: false` to force a
+cold boot. The low-level `startTafDos` function still defaults to cold.
+
+For timing problems, try `idleKeys: false` to disable keyboard polling
+sleep. If the application depends on the older FreeDOS time-slice
+setting, try `idleHalt: 1`. These are host launch options. See the
+[upgrade notes](video.md) before restoring an old session.
+
 ## File format
 
 Version 1 starts with bytes `54 41 46 44 4f 53 1a 01`, followed by a

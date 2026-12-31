@@ -2,7 +2,11 @@
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
-**New in D13** — [Package and install trusted DOS apps](docs/catalog.md), browse the ANSI 16 catalog and roll back an update. After setup, run `npm run demo:catalog` to play Signal Run, browse the Night Ledger or check the offline Caller Report. See the [roadmap](docs/roadmap.md) for compatibility work including Windows 3.1.
+**New in D14** — Launch compatible catalog apps from a clean boot snapshot, update changed ANSI 16 cells and transfer indexed frames more efficiently. Run [the local compatibility check](docs/performance.md) to measure startup, idle CPU, keyboard response and output on your host.
+
+**D13.1** — Integrates [PR #1](https://github.com/lowtolerance/TAF-DOS/pull/1) for [idle keyboard polling](docs/video.md) and temporary files on shared drives. Rebuild both preboots after updating. Matching D13 checkpoints can still resume.
+
+**D13** — [Package and install trusted DOS apps](docs/catalog.md), browse the ANSI 16 catalog and roll back an update. After setup, run `npm run demo:catalog` to play Signal Run, browse the Night Ledger or check the offline Caller Report. See the [roadmap](docs/roadmap.md) for compatibility work including Windows 3.1.
 
 **D12** — Boot with [TAF.SYS and the development kit](docs/sdk.md). Run `npm run demo:sdk` for a synthetic caller report, or export the DOS binaries and source bindings with `npm run sdk -- ../TAFKIT`.
 
@@ -17,6 +21,7 @@ Use Node 24 or 26. On Linux x86-64 install the [guest build prerequisites](docs/
 ```sh
 npm ci --ignore-scripts
 npm run setup
+npm run preboot
 npm run preboot -- --video
 node --test test/vga-resume.test.js
 npm test

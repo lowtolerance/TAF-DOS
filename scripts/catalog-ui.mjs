@@ -88,23 +88,51 @@ export function harbor(screen,y,rows) {
     screen.put(x,y,x%3?'·':'∙',x%2?15:7);
 }
 
-function wire(screen) {
-  const {data,cols,rows}=screen;
-  const lines=[];
-  for (let y=0;y<rows;y++) {
-    let line='', ink=-1;
-    for (let x=0;x<cols;x++) {
-      const i=2*(y*cols+x),attr=data[i+1];
-      if (attr!==ink) {
-        ink=attr;
-        const fg=ink&15,bg=ink>>4;
-        line+='\x1b['+(fg<8?30+fg:82+fg)+';'+(bg<8?40+bg:92+bg)+'m';
-      }
-      line+=glyphs[data[i]];
-    }
-    lines.push(line);
+const sgr=Array.from({length:256},(_,attr)=>{
+  const fg=attr&15, bg=attr>>4;
+  return '\x1b['+(fg<8?30+fg:82+fg)+';'+(bg<8?40+bg:92+bg)+'m';
+});
+
+function span(data,start,end,ink=-1) {
+  let text='';
+  for(let i=start;i<end;i+=2) {
+    const attr=data[i+1];
+    if (ink!==attr) {ink=attr;text+=sgr[ink];}
+    text+=glyphs[data[i]];
   }
-  return lines;
+  return text;
+}
+
+function wire({data,cols,rows}) {
+  return Array.from({length:rows},(_,y)=>span(data,2*y*cols,2*(y+1)*cols));
+}
+
+// Compare CP437 cells and attributes together. A glyph occupies one column
+// even if its UTF-8 representation takes several bytes. Bridge small gaps
+// only when that costs less than moving to the next changed run.
+export function wireUpdate({data,cols,rows,cursor},previous) {
+  const old=previous?.cols===cols && previous.rows===rows ? previous.data : null;
+  let updates=old?'':'\x1b[0m\x1b[2J';
+  for(let y=0;y<rows;y++) {
+    const base=2*y*cols,end=base+2*cols;
+    let from=base;
+    while(from<end) {
+      let start=from;
+      while(old && start<end && data[start]===old[start] && data[start+1]===old[start+1]) start+=2;
+      if (start===end) break;
+      let stop=start+2;
+      while(stop<end && (!old || data[stop]!==old[stop] || data[stop+1]!==old[stop+1])) stop+=2;
+      const attr=data[start+1],ink=from===base?-1:data[from-1];
+      let move='\x1b['+(y+1)+';'+(1+(start-base)/2)+'H'+(attr===ink?'':sgr[attr]);
+      if (from>base && start-from<move.length*2) {
+        const gap=span(data,from,start,ink)+(data[start-1]===attr?'':sgr[attr]);
+        if (Buffer.byteLength(gap)<move.length) move=gap;
+      }
+      updates+=move+span(data,start,stop,attr);
+      from=stop;
+    }
+  }
+  return updates || cursor!==previous?.cursor ? '\x1b[?25l'+updates+'\x1b[0m'+cursor : '';
 }
 
 function guestView(frame,cols,rows,pan) {
@@ -218,7 +246,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
   filter();
   const {promise:closed,resolve:finish}=Promise.withResolvers();
   const signals=['SIGHUP','SIGTERM','SIGINT'];
-  let guest,latest,previous=[],cursor='',size='',closing=false;
+  let guest,latest,previous,closing=false;
   const wasRaw=input.isRaw;
   function stop() { closing=true;guest?.kill();finish(); }
   function draw() {
@@ -226,16 +254,9 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     const cols=Math.max(1,Math.min(output.columns||80,160));
     const rows=Math.max(1,Math.min(output.rows||25,60));
     const frame=guest && latest ? guestView(latest,cols,rows,pan) : catalogView(state,cols,rows);
-    const lines=wire(frame);
-    const full=size!==cols+'x'+rows;
-    size=cols+'x'+rows;
-    let updates=full?'\x1b[0m\x1b[2J':'';
-    for (let i=0;i<rows;i++)
-      if (full || lines[i]!==previous[i]) updates+='\x1b['+(i+1)+';1H'+lines[i];
-    if (updates || cursor!==frame.cursor)
-      output.write('\x1b[?25l'+updates+'\x1b[0m'+frame.cursor);
-    previous=lines;
-    cursor=frame.cursor;
+    const updates=wireUpdate(frame,previous);
+    if (updates) output.write(updates);
+    previous=frame;
   }
   function reset(notice) {
     guest=latest=null;
@@ -324,3 +345,5 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     if (guest) {guest.kill();await guest.done;}
   }
 }
+
+export {guestView,wire};

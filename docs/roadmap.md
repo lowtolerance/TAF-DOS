@@ -6,7 +6,8 @@
 | D11 | [Virtual UART, modem and IPX](network.md) | Experimental |
 | D12 | [TAF.SYS, TAF.COM and developer bindings](sdk.md) | Experimental |
 | D13 | [Application packages, local catalog and rollback](catalog.md) | Experimental |
-| D14 | Measure boot, frame and input costs. Qualify a broader range of DOS software and document workarounds | Planned |
+| D13.1 | [Idle polling](video.md), shared temporary files and migration of D13 checkpoints | Experimental |
+| D14 | [Boot, input and display measurements](performance.md), catalog launch and compatibility checks | Experimental |
 | D15 | Multiplayer and endurance qualification with isolated disposable worlds | Planned |
 | D16 | Windows 3.1 compatibility study | Planned |
 

@@ -4,8 +4,8 @@ The standalone project was tested independently on December 30, 2026. Both insta
 
 | Standalone suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Linux x64, Node 24.24.0 | 166 | 0 | 0 |
-| Windows x64, Node 26.15.1 | 164 | 0 | 2 |
+| Linux x64, Node 24.24.0 | 187 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 185 | 0 | 2 |
 
 The two Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
 
@@ -14,8 +14,10 @@ The two Windows skips require Linux x86 binutils. Linux rebuilt and compared the
 Follow the [setup steps](../README.md#get-started), then set `TAF_DOS_REQUIRE_SOURCE=1` in the environment. Run these commands from the project directory.
 
 ```sh
+node scripts/preboot.js
 node scripts/preboot.js --video
 node --test --test-concurrency=2 test/*.test.js
+npm run compat
 ```
 
 On Linux with GNU binutils also run the following.
@@ -44,6 +46,10 @@ node scripts/network-serial-build.mjs --check
 | D11 · [Networking](network.md) | Two FreeDOS guests, binary COM1 exchange over cable and modem, IPX discovery, broadcast and directed replies, room isolation and cleanup |
 | D12 · [Development kit](sdk.md) | FreeDOS boot driver, status report, isolated clipboard round trip, revoked grants, COM1 isolation and final VGA frame delivery at one frame per second |
 | D13 · [Package catalog](catalog.md) | Deterministic archives, tamper rejection, stale reviews, pinned versions, grant checks, update and rollback, isolated saves, narrow layouts and actual launches of all three demo apps |
+| D13.1 · [Compatibility](video.md) | Idle polling, guest wakeup, shared-drive temporary files and checkpoint profile checks |
+| D14 · [Performance](performance.md) | Catalog warm and cold starts, FAT layout checks, sparse ANSI updates and byte-exact frame reconstruction |
+
+Separate upgrade checks on both hosts resumed a D13 VGA checkpoint twice in fresh guests. A Linux check sent a real FreeDOS mode 13h screen through the Nightline IDX1 adapter with simulated SSH and Telnet transports. All 64,000 indices and 768 palette bytes matched. Synthetic checks covered graphics withdrawal and retiring the old bitmap.
 
 For the additional display check, make the optional host package
 `@lowtolerance/taf` available and run `node scripts/network-tiers.mjs`, `node scripts/sdk-tiers.mjs` and `node scripts/catalog-tiers.mjs`.

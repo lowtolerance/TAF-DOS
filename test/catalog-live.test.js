@@ -110,3 +110,20 @@ test('packaged TAF.COM is offline by default, then receives only the host-approv
   assert.match(result,/driver=sys display=serial/);
   assert.deepEqual(calls,['identity']);
 });
+
+test('catalog uses an available clean boot and allows an operator to request the legacy profile',async t=>{
+  const {catalog,install}=fixture(t);
+  const expected=install({storage:'scratch'},logFiles('cold'));
+  for (const flags of [{},{warmBoot:false,idleKeys:false,idleHalt:1}]) {
+    const phases=[];
+    const guest=catalog.launch(manifest.id,{expected,...flags,onPhase:p=>phases.push(p)});
+    const timer=setTimeout(()=>guest.kill(),20000);
+    try {
+      assert.equal(await guest.done,null);
+      assert.equal(guest.exitCode,0);
+      if (flags.warmBoot===false) assert.equal(phases[0],'boot');
+      else assert.ok(['boot','resumed'].includes(phases[0]));
+    } finally {clearTimeout(timer);}
+  }
+  assert.throws(()=>catalog.launch(manifest.id,{expected,idleHalt:6}),/idle settings/);
+});

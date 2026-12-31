@@ -212,7 +212,7 @@ export function createDosCatalog({root}={}) {
     }
     return [...found.values()];
   }
-  function launch(id,{expected,onFrame,onData,onPhase,owner,generation,quotaBytes,api,fps,warmBoot,...other}={}) {
+  function launch(id,{expected,onFrame,onData,onPhase,owner,generation,quotaBytes,api,fps,warmBoot=true,idleKeys,idleHalt,...other}={}) {
     check(!Object.keys(other).length,'unsupported launch option');
     const row=state().apps.find(r=>r.id===id);
     check(row?.active && expected===row.active,'selection changed or not installed');
@@ -241,7 +241,7 @@ export function createDosCatalog({root}={}) {
     const clean=()=>rmSync(directory,{recursive:true,force:true,maxRetries:4});
     try {
       const guest=startTafDos({directory,command,cwd:parts.join('/'),display,xms,fossil,virtualDisk,
-        onFrame,onPhase,fps,warmBoot,doorApi,apiDriver:doorApi?'sys':'com'},onData);
+        onFrame,onPhase,fps,warmBoot,idleKeys,idleHalt,doorApi,apiDriver:doorApi?'sys':'com'},onData);
       guest.done=guest.done.finally(clean);
       return guest;
     } catch (error) {clean();throw error;}

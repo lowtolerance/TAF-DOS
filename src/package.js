@@ -3,7 +3,7 @@
 import {createHash} from 'node:crypto';
 import {constants,closeSync,fstatSync,lstatSync,openSync,readSync} from 'node:fs';
 import {join,parse,resolve,sep} from 'node:path';
-import {makeDisk,shortName} from './disk.js';
+import {checkDiskLayout,shortName} from './disk.js';
 import {createDosApi} from './sdk.js';
 
 const magic=Buffer.from('TAFDOS\x1a\x01'), prefix=magic.length+4, trailer=32;
@@ -122,7 +122,7 @@ export function packDosPackage({directory,manifest,files}) {
   const header=encode(indexOf(manifest,entries));
   // Validate the actual guest geometry including implicit directories,
   // duplicate FAT names, the root table, cluster rounding and disk capacity.
-  makeDisk(entries);
+  checkDiskLayout(entries);
   const bytes=Buffer.alloc(prefix+header.length+maxPayload-remaining+trailer);
   magic.copy(bytes);
   bytes.writeUInt32LE(header.length,magic.length);
@@ -159,7 +159,7 @@ export function unpackDosPackage(input) {
   // Byte equality also rejects duplicate keys, ambiguous number encodings,
   // noncanonical names, unexpected attributes and per-file digest mismatches.
   check(encode(canonical).equals(header),'invalid index or file digest');
-  makeDisk(entries);
+  checkDiskLayout(entries);
   return {...canonical,sha256:digest(bytes),size:end-start,entries};
 }
 

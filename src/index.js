@@ -1,3 +1,4 @@
+import {expandFrame} from './frame-transfer.js';
 import { leaseDisk } from './virtual-disk.js';
 export { recoverVirtualDisk } from './virtual-disk.js';
 import { connect } from './pool.js';
@@ -49,6 +50,7 @@ export function startTafDos({
   if (maintenance && (shared || nodeFiles || fossil || Object.keys(drops).length)) throw Error('Maintenance requires a private offline game');
   if (resourceDir!==undefined && (typeof resourceDir!=='string' || !resourceDir.trim())) throw Error('Invalid resource directory');
   const scoped=slot({directory,checkpoint,virtualDisk,shared,nodeFiles,maintenance,display,sound,doorApi,tempDrive,resourceDir});
+  const videoTotals={indexedFrames:0,compactFrames:0,savedBytes:0,originalBytes:0};
   let connected=false, suspended=false, suspending=false;
   const lock = virtualDisk!==undefined
     ? leaseDisk(directory,virtualDisk,{shared,nodeFiles,maintenance,checkpoint,resourceDir})
@@ -118,7 +120,19 @@ export function startTafDos({
       if (Number.isInteger(m.exitCode)) exitCode=m.exitCode;
       if (m.phase || m.bytes || m.frame || m.audio) {
         try {
-          if (m.frame && video) { onFrame(m.frame); send({videoAck:true}); }
+          if (m.frame && video) {
+            const frame=expandFrame(m.frame);
+            if (frame.indices) {
+              videoTotals.indexedFrames++;
+              videoTotals.originalBytes+=frame.indices.length+frame.palette.length+frame.rgba.length;
+              if (!m.frame.rgba) {
+                videoTotals.compactFrames++;
+                videoTotals.savedBytes+=frame.rgba.length;
+              }
+            }
+            onFrame(frame);
+            send({videoAck:true});
+          }
           if (m.audio && sound) { onAudio(Buffer.from(m.audio)); send({audioAck:true}); }
           if (m.phase) { ready=true; if(m.phase==='connected') connected=true; onPhase?.(m.phase); }
           if (m.bytes) onData(Buffer.from(m.bytes));
@@ -193,6 +207,7 @@ export function startTafDos({
     releaseInput() {
       if (video) send({releaseInput:true});
     },
+    videoStats() { return {...videoTotals}; },
     setFPS(value) {
       if (video && Number.isInteger(value) && value>=1 && value<=30) send({fps:value});
     },

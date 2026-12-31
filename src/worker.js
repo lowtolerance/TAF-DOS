@@ -1,3 +1,4 @@
+import {compactFrame} from './frame-transfer.js';
 import {openVirtualDisk} from './virtual-disk.js';
 import { isAbsolute, relative, sep } from 'node:path';
 import { realpathSync, lstatSync } from 'node:fs';
@@ -98,7 +99,7 @@ export async function run(workerData,port) {
     pending = [];
   }
   function initialize(){
-    if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame}));
+    if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame:compactFrame(frame)}));
     if (idleKeys && !checkpoint?.legacySystem) installKeyIdle(vm.v86.cpu,()=>display.quiet());
     if (sound) disposeAudio=installAudio(vm,pcm=>{
       if (audioPending<4) { audioPending++; port.postMessage({audio:pcm}); }
