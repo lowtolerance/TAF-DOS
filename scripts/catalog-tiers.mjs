@@ -1,3 +1,6 @@
+import {generate} from './designer/generate.mjs';
+import {profilePackage} from '../src/package.js';
+import {demoPackages} from './catalog-demo.mjs';
 import {readerCells} from './catalog-ui.mjs';
 import {contrastFrame,focusFrame} from '../src/enhancement.js';
 // Optional D13 integration check with the host's installed TAF package.
@@ -19,7 +22,7 @@ import {videoProbe} from '../test/video.js';
 import {seedDemo} from './catalog-demo.mjs';
 import {verifyKitty} from './verify-kitty.mjs';
 
-function present(name,caps,{image,report,game,reader,zoom,imageView}) {
+function present(name,caps,{image,report,game,reader,zoom,imageView,generated}) {
   const wire=new MemoryTransport({caps,cols:100,rows:29});
   const session=new TerminalSession(wire);
   const display=adaptiveDisplay(session,{request:'auto'});
@@ -55,6 +58,9 @@ function present(name,caps,{image,report,game,reader,zoom,imageView}) {
     const caller=draw(report);
     for (const part of ['╔══','CALLER REPORT','API 1.0','42 3 André','1800','driver=sys display=vga'])
       assert.ok(caller.includes(part),'Caller Report missing '+part);
+    const auto=draw(generated);
+    assert.match(auto,/SAFE IN PORT/);
+    assert.match(auto,/Play again/);
     const guided=draw(reader);
     for (const part of ['Rescue log','SAFE IN PORT','[1] Play again','[q] Return to catalog'])
       assert.ok(guided.includes(part),guided);
@@ -127,7 +133,7 @@ try {
     if (op==='time') return {status:0,data:Buffer.from('1800')};
     return {status:2};
   }});
-  const {ending,endingView,startView,middleView}=await play(catalog,game,[
+  const {start,middle,ending,endingView,startView,middleView}=await play(catalog,game,[
     ['A light in the fog','2','start'],['Alongside','1','middle'],['SAFE IN PORT','q','ending']
   ]);
   assert.match(imageView.plain,/Red coverage [0-9]+%/);
@@ -135,6 +141,16 @@ try {
   assert.match(startView.plain,/Keep south/);
   assert.match(middleView.plain,/Throw your own line/);
   assert.match(endingView.plain,/Two sailors/);
+  const {profile,matches}=generate([start,middle,ending]);
+  assert.deepEqual(matches,[0,1,2]);
+  const archive=profilePackage(demoPackages().find(a=>a.id==='harbor.run').bytes,profile,'1.1.0');
+  const auto=catalog.install(archive,catalog.plan(archive).reviewId);
+  const replay=await play(catalog,auto,[
+    ['A light in the fog','2','start'],['Alongside','1','middle'],['SAFE IN PORT','q','ending']
+  ]);
+  assert.match(replay.startView.plain,/Keep south/);
+  assert.match(replay.middleView.plain,/Throw your own line/);
+  const generated=readerCells(replay.endingView,80,25);
   const reader=readerCells(endingView,40,14);
   const zoom=focusFrame(image,imageView);
   assert.deepEqual([zoom.width,zoom.height],[240,150]);
@@ -144,7 +160,7 @@ try {
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],
     ['Kitty',makeCaps('modern',{kittyGraphics:true,cellWidth:8,cellHeight:16})]
-  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView});
+  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView,generated});
   catalog.rollback(caller.manifest.id,catalog.planRollback(caller.manifest.id).reviewId);
   const [restored]=catalog.list(caller.manifest.id);
   assert.equal(restored.sha256,caller.sha256);

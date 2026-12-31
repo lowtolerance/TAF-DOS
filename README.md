@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D19** — [Generate profiles from multiple screens](docs/generate.md). Keep selected FreeDOS captures, compare recurring controls and changing values, and review proposed scenes before export.
+
 **D18** — [Profile designer](docs/designer.md) for real FreeDOS captures, side-by-side tier previews, optional TAF 1.8 assistance and catalog package export. See the guide for the TAF 1.7 host dependency.
 
 **D17** — [Application enhancement profiles](docs/enhancement.md) add a keyboard reader, contextual choices, indexed graphics focus and ANSI 16 contrast controls. Try F9 in Signal Run or Night Ledger with `npm run demo:catalog`.

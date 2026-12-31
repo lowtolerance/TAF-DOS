@@ -1,3 +1,4 @@
+import {generate} from './designer/generate.mjs';
 // Isolated, single-operator workbench. Only CLI-selected trusted code can run.
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
@@ -8,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {createDosCatalog,readDosPackage} from '../src/catalog.js';
 import {inspectDosPackage,profilePackage,packDosPackage} from '../src/package.js';
-import {validateEnhancement} from '../src/enhancement.js';
+import {describeFrame,validateEnhancement} from '../src/enhancement.js';
 import {demoPackages} from './catalog-demo.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
@@ -18,11 +19,14 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
+  const samples=[];
   const token=randomUUID();
   const server=createServer(handle);
+  let initialDeadline;
   let guest,latest,frozen,serial=0,origin,bytes,manifest,error,timer;
   async function close() {
     clearTimeout(timer);
+    samples.length=0;
     ai?.close();
     server.close();
     server.closeAllConnections();
@@ -79,7 +83,14 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
       const data=JSON.parse(Buffer.concat(chunks).toString());
       switch (req.url) {
         case '/capture': {
-          if (!latest || (probe && !latest.indices) || (!frozen && manifest.id==='harbor.run' && !file && !Buffer.from(latest.bytes??[]).includes('SIGNAL RUN'))) return send({waiting:!error,error});
+          if (!latest || (probe && !latest.indices)) return send({waiting:!error,error});
+          // Imported apps can show BIOS and shell frames before the first
+          // scene. Leave unmatched startup menus reachable after a short wait.
+          if (!frozen && manifest.enhancement && !error) {
+            initialDeadline??=performance.now()+3500;
+            if (performance.now()<initialDeadline && !describeFrame(latest,manifest.enhancement))
+              return send({waiting:true});
+          }
           const result=capture(latest);
           ai?.clear();
           frozen=latest;
@@ -94,6 +105,25 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
       }
       if (!frozen || data.serial!==serial) throw Error('Capture again before editing');
       switch(req.url) {
+        case '/collect': {
+          if (samples.length>=16 || samples.reduce((n,f)=>n+f.width*f.height,0)+frozen.width*frozen.height>8388608)
+            throw Error('Capture limit reached. Remove a sample first.');
+          if (samples.includes(frozen)) throw Error('Capture a new frame first');
+          samples.push(frozen);
+          return send({count:samples.length});
+        }
+        case '/pop':
+          samples.pop();
+          return send({count:samples.length});
+        case '/clear':
+          samples.length=0;
+          return send({count:0});
+        case '/generate': return send(generate(samples));
+        case '/recall':
+          if (!Number.isInteger(data.index) || !samples[data.index]) throw Error('Sample unavailable');
+          ai?.clear();
+          frozen=samples[data.index];
+          return send({...capture(frozen),serial:++serial,manifest,ai:!!ai,error});
         case '/preview': return send(preview(frozen,data));
         case '/check': return send(validateEnhancement(data.profile));
         case '/inspect': if (ai) return send(ai.inspect(frozen,data.box)); break;

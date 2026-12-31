@@ -1,5 +1,7 @@
 # D18 · Profile designer
 
+Use [Screen Study](generate.md) to generate a draft from multiple captured screens.
+
 Create a [D17 enhancement profile](enhancement.md) from an actual FreeDOS
 screen, then export a new package for [catalog review](catalog.md).
 The display order is ANSI 16, ANSI 256, truecolor and Kitty. Editing is

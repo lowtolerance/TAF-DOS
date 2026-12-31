@@ -114,6 +114,7 @@ function remember() {
 }
 let tick;
 function update() {
+  if (candidate) discard();
   const s=scene();
   $('scene').replaceChildren(...profile.scenes.map((a,i)=>new Option((i+1)+' · '+a.title,i)));
   $('scene').value=index;
@@ -149,7 +150,11 @@ function refresh() {
 }
 function edit(fn) {remember();fn(scene());update();}
 async function grab() {
-  const next=await post('capture');
+  const result=await post('capture');
+  loadFrame(result);
+  if (result.source && $('autoKeep').checked) $('collect').click();
+}
+function loadFrame(next) {
   if(next.waiting) {setTimeout(()=>grab().catch(e=>status(e.message)),200);return;}
   if(!next.source) throw Error(next.error);
   frame=next;values=decode(frame.values);
@@ -228,4 +233,65 @@ on('confirm',async()=>{
   $('apply').hidden=false;
 });
 on('apply',()=>edit(s=>{s.description=proposal;}));
-grab().catch(e=>status(e.message));
+
+let candidate=null,epoch=0;
+function discard() {
+  epoch++;
+  candidate=null;
+  $('proposal').hidden=true;
+  $('rules').textContent=$('report').textContent='';
+  $('samples').replaceChildren();
+  $('studyStatus').textContent='No proposal applied. The editor keeps your current draft.';
+}
+on('discard',discard);
+for (const op of ['collect','pop','clear']) on(op,async()=>{
+  try {
+    const {count}=await post(op);
+    if (op==='clear' || count===16) $('autoKeep').checked=false;
+    discard();
+    $('count').textContent=count+' / 16 captures';
+    $('generate').disabled=count<2;
+    $('pop').disabled=$('clear').disabled=!count;
+    $('studyStatus').textContent=count?'Review only. No samples are sent to a model.':'Samples cleared. The current screen and editor remain open.';
+  }catch(e){$('studyStatus').textContent=e.message;}
+});
+function showStudy(result) {
+  candidate=result;
+  $('proposal').hidden=false;
+  $('rules').textContent=JSON.stringify(result.profile,null,2);
+  $('samples').replaceChildren(...result.matches.map((i,k)=>new Option('Capture '+(k+1)+' / Scene '+(i+1),k)));
+  $('report').textContent=result.reports.map((r,i)=>{
+    const scene=result.profile.scenes[i];
+    const ids=result.matches.flatMap((v,k)=>v===i?[k+1]:[]).join(', ');
+    return (i+1)+'. '+scene.title+'  ·  captures '+ids+'  ·  '+scene.anchors.length+' anchors  ·  '+
+      (r.samples===1?'Single sample, verify stability':r.stable+' stable / '+r.count+' changed')+
+      (r.bounds?'  ·  change at '+r.bounds.x+','+r.bounds.y+' ('+r.bounds.w+' × '+r.bounds.h+')':'');
+  }).join('\n');
+  $('studyStatus').textContent='Each capture matched one rule. Check the proposed text for private values. Previews use your current draft until acceptance.';
+}
+on('generate',async()=>{
+  discard();
+  const ticket=epoch;
+  try {
+    const result=await post('generate');
+    if (ticket===epoch) showStudy(result);
+  } catch(e){$('studyStatus').textContent=e.message;}
+});
+on('recall',async()=>{
+  const index=Number($('samples').value),result=candidate;
+  const next=await post('recall',{index});
+  if (candidate!==result) return;
+  loadFrame(next);
+  showStudy(result);
+  $('samples').value=index;
+});
+on('accept',()=>{
+  const result=candidate;
+  remember();
+  profile=result.profile;
+  index=0;
+  discard();
+  loadFrame(frame);
+  $('studyStatus').textContent='Proposal applied to this draft. Undo restores the previous profile. Export separately after review.';
+});
+post('clear').then(grab).catch(e=>status(e.message));
