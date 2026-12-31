@@ -80,12 +80,12 @@ try {
     assert.equal(await p.inputValue('#desc'),'Weather advisory');
     await p.check('#narrow');
     await p.selectOption('#mode','reader');
-    await p.waitForFunction(()=>[...document.querySelectorAll('figure canvas')].every(c=>c.width===400 && c.height===280));
+    await p.waitForFunction(()=>[...document.querySelectorAll('figure canvas:first-of-type')].every(c=>c.width===400 && c.height===280));
     console.log('Catalog relaunch without 1.8 and 40x14 reader passed');
   });
   await check({probe:true,taf18},async p=>{
     assert.match(await p.textContent('#pixel'),/RGB565/);
-    const sample=()=>p.locator('figure canvas').evaluateAll(cs=>cs.map(c=>c.toDataURL())).then(values=>values.map(s=>createHash("sha256").update(s).digest("hex")));
+    const sample=()=>p.locator('figure canvas:first-of-type').evaluateAll(cs=>cs.map(c=>c.toDataURL())).then(values=>values.map(s=>createHash("sha256").update(s).digest("hex")));
     const before=await sample();
     assert.equal(new Set(before).size,4);
     const r=await p.locator('#source').boundingBox();
@@ -94,25 +94,48 @@ try {
     await p.mouse.move(r.x+r.width*.94,r.y+r.height*.7);
     await p.mouse.up();
     await p.click('#focus');
-    await p.waitForFunction(()=>document.querySelectorAll('figure canvas')[3].width<120);
+    await p.waitForFunction(()=>document.querySelectorAll('figure canvas:first-of-type')[3].width<120);
     const zoom=await sample();
     zoom.forEach((v,i)=>assert.notEqual(v,before[i]));
     await p.click('#inspect');
     await p.waitForSelector('#inspectCrop:visible');
     assert.ok(await p.locator('#inspectCrop').evaluate(c=>c.width<120));
     await p.click('#undo');
-    await p.waitForFunction(()=>document.querySelectorAll('figure canvas')[3].width===320);
+    await p.waitForFunction(()=>document.querySelectorAll('figure canvas:first-of-type')[3].width===320);
     assert.deepEqual(await sample(),before);
     await p.selectOption('#mode','original');
     await p.waitForFunction(()=>!document.querySelector('#pack').disabled);
     assert.deepEqual(await sample(),before);
     console.log('Beacon Point: four distinct previews, region drag, crop review, undo and original passed');
   });
+  const hudFile=join(directory,'hud.tafdos');
+  await check({hud:true,taf18},async p=>{
+    await p.click('#recognize');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 85/100'));
+    assert.equal(await p.locator('figure canvas:nth-of-type(2):visible').count(),4);
+    await p.click('#roleAI');
+    await p.waitForSelector('#request:visible');
+    assert.match(await p.textContent('#request'),/UI role/);
+    assert.equal(await p.isVisible('#confirm'),false);
+    const download=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await download).saveAs(hudFile);
+    assert.equal(inspectDosPackage(readFileSync(hudFile)).manifest.enhancement.scenes[0].hud.length,6);
+  });
+  await check({file:hudFile},async p=>{
+    assert.equal(await p.isVisible('#roleAI'),false);
+    await p.fill('#key','1'); await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 20/100'));
+    await p.selectOption('#mode','original');
+    await p.waitForFunction(()=>[...document.querySelectorAll('figure canvas:nth-of-type(2)')].every(c=>c.hidden));
+    console.log('D20 six roles, four native strips, offline export/relaunch, new readings and original passed');
+  });
   let called=0;
   const ai=await assistant(taf18,null,async function*(messages,{image}) {
     called++;
     assert.ok(image.length>20);
-    yield '{"answer":"A beacon","refs":["IMG"]}';
+    const role=messages.at(-1).content.includes('UI role');
+    yield JSON.stringify({answer:role?(called===2?'health':'press enter'):'A beacon',refs:['IMG']});
   });
   try {
     const image={mode:'graphics',width:3,height:1,rgba:Buffer.alloc(12,255)};
@@ -123,6 +146,10 @@ try {
     assert.equal((await ai.suggest(second.id)).answer,'A beacon');
     await assert.rejects(ai.suggest(second.id));
     assert.equal(called,1);
+    const valid=ai.inspect(image,box,true);
+    assert.equal((await ai.suggest(valid.id)).answer,'health');
+    const invalid=ai.inspect(image,box,true);
+    await assert.rejects(ai.suggest(invalid.id),/role/);
   } finally {ai.close();}
   console.log('TAF 1.8 synthetic provider, single-use consent and stale review rejection passed',process.platform);
 } finally {

@@ -1,3 +1,4 @@
+import {readHud,validateHud} from './hud.js';
 // Pure presentation metadata. Never interpret commands, paths or terminal escapes.
 import {glyphs} from '../scripts/console-tty.js';
 
@@ -22,7 +23,7 @@ export function validateEnhancement(profile) {
   fields(profile,['version','scenes']);
   requireField(profile.version===1 && profile.scenes?.length>0);
   return {version:1,scenes:list(profile.scenes,16,s=>{
-    fields(s,['mode','width','height','anchors','title','description','lines','actions','focus','meters','colors']);
+    fields(s,['mode','width','height','anchors','title','description','lines','actions','focus','meters','colors','hud']);
     const {mode,width,height}=s, text=mode==='text';
     requireField((text || mode==='graphics') && integer(width-1,text?160:4096) &&
       integer(height-1,text?60:4096) && Number.isInteger(width) && Number.isInteger(height));
@@ -69,7 +70,7 @@ export function validateEnhancement(profile) {
       focus={x,y,w,h};
     }
     return {mode,width,height,anchors,title:label(s.title,48),description:label(s.description,160),
-      lines,actions,meters,colors,...(focus?{focus}:{})};
+      lines,actions,meters,colors,...(s.hud!==undefined?{hud:validateHud(s.hud,mode,width,height)}:{}),...(focus?{focus}:{})};
   })};
 }
 
@@ -91,8 +92,9 @@ export function describeFrame(frame,profile) {
     for (let x=0;x<m.length;x++) if (indices[m.y*width+m.x+x]===m.index) filled++;
     lines.push(m.label+' '+Math.round(100*filled/m.length)+'%');
   }
-  const plain=[title,description,...lines,...actions.map(a=>'['+a.key+'] '+a.label)].join('\n');
-  return {title,description,lines,actions,focus,colors:s.colors,plain};
+  const hud=readHud(s.hud??[],frame,read);
+  const plain=[title,description,...hud.map(a=>a.label+" "+a.value),...lines,...actions.map(a=>'['+a.key+'] '+a.label)].join('\n');
+  return {title,description,lines,actions,focus,colors:s.colors,plain,...(s.hud?{hud}:{})};
 }
 
 // Keep the palette and crop RGBA and indexed planes together. The host

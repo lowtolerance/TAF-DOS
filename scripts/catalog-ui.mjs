@@ -1,3 +1,4 @@
+import {hudRows} from '../src/hud.js';
 import {contrastFrame,focusFrame} from '../src/enhancement.js';
 // Local ANSI 16 browser. Only the host emits terminal commands. Guest pixels,
 // CP437 bytes and catalog text are always rendered through bounded cells.
@@ -138,7 +139,7 @@ export function wireUpdate({data,cols,rows,cursor},previous) {
 
 export function readerPage(view,cols,rows,scroll=0) {
   const screen=page(cols,rows);
-  const lines=[...view.lines,...view.actions.map(a=>'['+a.key+'] '+a.label)];
+  const lines=[...(view.hud??[]).map(a=>a.label+" "+a.value),...view.lines,...view.actions.map(a=>'['+a.key+'] '+a.label)];
   const body=[view.title,view.description,...lines].flatMap((line,i)=>
     wrap(line,Math.max(1,cols-2)).map(part=>[part,i===0?11:i===1?14:i<2+view.lines.length?15:10]));
   const room=Math.max(1,rows-2), start=Math.min(scroll,Math.max(0,body.length-room));
@@ -149,7 +150,23 @@ export function readerPage(view,cols,rows,scroll=0) {
   return screen;
 }
 
-function guestView(frame,cols,rows,pan) {
+export function hudPage(view,cols) {
+  const lines=hudRows(view,cols);
+  if (!lines.length) return null;
+  const panel=page(cols,lines.length);
+  lines.forEach((line,i)=>{
+    panel.bar(i,'',15,4);
+    for(const run of line) panel.put(run.x,i,run.text,run.fg,run.bg);
+  });
+  return panel;
+}
+
+function guestView(frame,cols,rows,pan,hud) {
+  const panel=hudPage(hud,cols);
+  if (panel && rows>=panel.rows+6) {
+    const main=guestView(frame,cols,rows-panel.rows,pan);
+    return {cols,rows,cursor:main.cursor,data:Buffer.concat([main.data,panel.data])};
+  }
   // Show the cursor by default. On terminals smaller than a DOS text
   // screen, allow manual panning until the next guest key.
   const text=frame.mode==='text';
@@ -192,7 +209,7 @@ function info(item) {
   return [m.title+'   v'+m.version,'By '+m.author,m.description,m.id,
     'Profile   '+hints(m),access(m),'Program   '+m.entry,
     item.files.length+(item.files.length===1?' file':' files')+' / '+item.size+' bytes','SHA-256   '+item.sha256,
-    ...(m.enhancement?['F9 Reader / F10 Focus where available']:[])];
+    ...(m.enhancement?['F8 HUD / F9 Reader / F10 Focus where available']:[])];
 }
 
 function catalogView(state,cols,rows) {
@@ -261,7 +278,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
   filter();
   const {promise:closed,resolve:finish}=Promise.withResolvers();
   const signals=['SIGHUP','SIGTERM','SIGINT'];
-  let guest,latest,previous,closing=false,view,reader=false,focus=false,scroll=0;
+  let guest,latest,previous,closing=false,view,hideHud=false,reader=false,focus=false,scroll=0;
   const wasRaw=input.isRaw;
   function stop() { closing=true;guest?.kill();finish(); }
   function draw() {
@@ -270,7 +287,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     const rows=Math.max(1,Math.min(output.rows||25,60));
     const frame=!guest || !latest ? catalogView(state,cols,rows) :
       reader && view ? readerPage(view,cols,rows,scroll) :
-      guestView(focus ? contrastFrame(focusFrame(latest,view),view) : latest,cols,rows,pan);
+      guestView(focus ? contrastFrame(focusFrame(latest,view),view) : latest,cols,rows,pan,hideHud?null:view);
     if (frame.start!==undefined) scroll=frame.start;
     const updates=wireUpdate(frame,previous);
     if (updates) output.write(updates);
@@ -278,7 +295,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
   }
   function reset(notice) {
     guest=latest=view=null;
-    reader=focus=false;scroll=0;
+    hideHud=reader=focus=false;scroll=0;
     pan.manual=false;
     state.notice=notice;
     try {all=catalog.list();} catch {all=[];state.notice='Catalog unavailable';}
@@ -311,6 +328,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     if (closing) return;
     if (k.ctrl && k.name==='c') return stop();
     if (guest) {
+      if (view?.hud?.length && k.name==='f8') {hideHud=!hideHud;reader=false;return draw();}
       if (view && k.name==='f9') {reader=!reader;focus=false;scroll=0;return draw();}
       if ((view?.focus || view?.colors.length) && k.name==='f10') {focus=!focus;reader=false;return draw();}
       if (view && reader && ['pageup','pagedown'].includes(k.name)) {
@@ -319,7 +337,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
       }
       if (k.name==='f12' || k.sequence==='\x1d') return guest.kill();
       if (k.meta && latest?.mode==='text' && ['up','down','left','right'].includes(k.name) &&
-          (latest.width>output.columns || latest.height>output.rows)) {
+          (latest.width>output.columns || latest.height>output.rows-(!hideHud?hudRows(view,output.columns).length:0))) {
         pan.manual=true;
         pan.x+=k.name==='left'?-10:k.name==='right'?10:0;
         pan.y+=k.name==='up'?-5:k.name==='down'?5:0;
@@ -381,7 +399,15 @@ export {guestView,wire};
 // Convert the ANSI-first reader into native cells for an adaptive TAF host.
 // Always present this as text, even when a bitmap transport is available.
 export function readerCells(view,cols,rows,scroll=0) {
-  const {data}=readerPage(view,cols,rows,scroll);
+  return pageCells(readerPage(view,cols,rows,scroll));
+}
+
+export function hudCells(view,cols) {
+  const panel=hudPage(view,cols);
+  return panel && pageCells(panel);
+}
+
+function pageCells({cols,rows,data}) {
   const n=cols*rows, bytes=Buffer.alloc(n),fg=new Uint32Array(n),bg=new Uint32Array(n);
   for (let i=0;i<n;i++) {
     bytes[i]=data[2*i];

@@ -1,7 +1,9 @@
+import {beacon} from './designer/beacon.mjs';
+import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
 import {profilePackage} from '../src/package.js';
-import {demoPackages} from './catalog-demo.mjs';
-import {readerCells} from './catalog-ui.mjs';
+import {demoPackages,patrol} from './catalog-demo.mjs';
+import {readerCells,hudCells} from './catalog-ui.mjs';
 import {contrastFrame,focusFrame} from '../src/enhancement.js';
 // Optional D13 integration check with the host's installed TAF package.
 // Exercise a reviewed package update, guest video, bitmap retirement and
@@ -22,7 +24,7 @@ import {videoProbe} from '../test/video.js';
 import {seedDemo} from './catalog-demo.mjs';
 import {verifyKitty} from './verify-kitty.mjs';
 
-function present(name,caps,{image,report,game,reader,zoom,imageView,generated}) {
+function present(name,caps,{image,report,game,reader,zoom,imageView,generated,huds,landscape}) {
   const wire=new MemoryTransport({caps,cols:100,rows:29});
   const session=new TerminalSession(wire);
   const display=adaptiveDisplay(session,{request:'auto'});
@@ -46,10 +48,12 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated}) 
   }
   try {
     if (caps.kittyGraphics) {
+      pixels+=verifyKitty(wire,display,landscape);
       pixels+=verifyKitty(wire,display,image);
       pixels+=verifyKitty(wire,display,zoom);
       pixels+=verifyKitty(wire,display,report);
     } else {
+      assert.match(draw(landscape),/[▀▄█▌▐]/);
       assert.match(draw(image),/[▀▄█▌▐]/);
       assert.match(draw(name==='ANSI16'?contrastFrame(zoom,imageView):zoom),/[▀▄█▌▐]/);
     }
@@ -58,6 +62,13 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated}) 
     const caller=draw(report);
     for (const part of ['╔══','CALLER REPORT','API 1.0','42 3 André','1800','driver=sys display=vga'])
       assert.ok(caller.includes(part),'Caller Report missing '+part);
+    const high=draw(huds[0]),low=draw(huds[1]);
+    for (const part of ['HP 85/100','AMMO 12','FUEL 75%','PACK Compass','TALK The fog','MENU [1]'])
+      assert.ok(high.includes(part),high);
+    assert.match(low,/HP 20\/100/);
+    assert.match(low,/AMMO 9/);
+    assert.doesNotMatch(low,/85\/100/);
+    assert.match(draw(huds[2]),/LEVEL 75%/);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -156,11 +167,36 @@ try {
   assert.deepEqual([zoom.width,zoom.height],[240,150]);
   assert.deepEqual([image.width,image.height],[320,200]);
   assert.equal(report.font?.a[88*32],165);
+  function installDemo(id,program,scene) {
+    const entry=id.toUpperCase()+'.COM';
+    writeFileSync(join(directory,entry),program);
+    const data=packDosPackage({directory,files:[entry],manifest:{...game.manifest,
+      id:'test.'+id,entry,enhancement:{version:1,scenes:[scene]}}});
+    const install=bytes=>catalog.install(bytes,catalog.plan(bytes).reviewId);
+    const app=install(data);
+    return {app,upgrade:profile=>install(profilePackage(data,profile,'1.0.1'))};
+  }
+  const header={title:'Patrol',description:'Test readings'};
+  const station=installDemo('patrol',patrol(),{...header,mode:'text',width:80,height:25,
+    anchors:[{x:2,y:0,value:'HARBOR PATROL'}]});
+  const stages=()=>[['85/100','1','high'],['20/100','q','low']];
+  const frames=await play(catalog,station.app,stages());
+  const rules=generate([frames.high,frames.low]).profile;
+  assert.equal(rules.scenes.length,1);
+  const result=await play(catalog,station.upgrade(rules),stages());
+  const picture={...header,mode:'graphics',width:320,height:200,
+    anchors:[{x:10,y:182,value:226},{x:11,y:183,value:230}]};
+  const light=installDemo('beacon',beacon(true),picture);
+  const shot=()=>[[f=>f.indices?.[183*320+11]===230,'enter','vga']];
+  const {vga}=await play(catalog,light.app,shot());
+  picture.hud=recognize(vga);
+  const {vgaView, vga:landscape}=await play(catalog,light.upgrade({version:1,scenes:[picture]}),shot());
+  const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],
     ['Kitty',makeCaps('modern',{kittyGraphics:true,cellWidth:8,cellHeight:16})]
-  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView,generated});
+  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView,generated,huds,landscape});
   catalog.rollback(caller.manifest.id,catalog.planRollback(caller.manifest.id).reviewId);
   const [restored]=catalog.list(caller.manifest.id);
   assert.equal(restored.sha256,caller.sha256);

@@ -44,6 +44,9 @@ figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max
 <div class="row"><b>SELECTION</b><small>Drag on the source to map a region</small></div>
 <div class="row"><button id="anchor">Add anchor</button><button id="lines">Read rows</button><button id="focus">Focus</button><button id="meter">Meter</button><input type="color" id="rgb" value="#ffff55" aria-label="Contrast color"><button id="contrast">Recolor</button></div>
 <div class="row"><input id="action" size="5" placeholder="Key" aria-label="Action key"><input id="label" placeholder="Action label" class="grow" aria-label="Action label"><button id="bind">Add key</button></div>
+<div class="row"><b>NATIVE HUD</b><button id="recognize">Detect fields</button><button id="roleAI" hidden>Review role · 1.8</button></div>
+<div class="row"><select id="role" aria-label="HUD role"></select><button id="map">Bind selection</button><button id="unmap">Clear HUD</button></div>
+<small id="fields"></small>
 <div id="hint"></div><div class="row"><button id="undo">Undo</button><button id="draft">Suggest locally</button><button id="inspect" hidden>Review for 1.8</button></div>
 <div id="ai" hidden><pre id="request"></pre><canvas id="inspectCrop" hidden></canvas><button id="confirm">Send reviewed selection</button><pre id="answer"></pre><button id="apply" hidden>Use description</button></div>
 <details><summary>Profile JSON · edit or paste to import</summary><textarea id="raw" rows="10" spellcheck="false"></textarea><button id="import">Validate & load</button></details>

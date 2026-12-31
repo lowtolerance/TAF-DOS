@@ -1,6 +1,6 @@
 // A standalone DOS mode 13h postcard. One 64 KiB segment holds the code,
 // 256 DAC triples, 320x200 indexed scene and a small BIOS stack.
-export function beacon() {
+export function beacon(meter=false) {
   const palette=Buffer.alloc(768),pixels=Buffer.alloc(64000);
   function color(i,r,g,b) {
     palette.set([r,g,b].map(v=>Math.round(v*63/255)),3*i);
@@ -60,6 +60,10 @@ export function beacon() {
   for(let y=0;y<23;y++) bar(56-y,125+y,y+1,white);
   for(let y=0;y<32;y++) bar(57,120+y,2,ink);
   for(let y=0;y<7;y++) bar(30+y,150+y,47-2*y,y===0?pink:ink);
+  if (meter) {
+    for(let y=182;y<193;y++) bar(10,y,102,ink);
+    for(let y=183;y<192;y++) {bar(11,y,75,lamp);bar(86,y,25,shadow);}
+  }
   const code=Buffer.from([
     0xb8,19,0,0xcd,16,0xba,0xc8,3,0x30,0xc0,0xee,0x42,0xbe,0,0,
     0xb9,0,3,0xfc,0xf3,0x6e,0xb8,0,0xa0,0x8e,0xc0,0x31,0xff,0xb9,0,125,

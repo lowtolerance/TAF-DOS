@@ -263,3 +263,4 @@ export function startTafDesktop(options) {
 // D16 keeps licensed setup media and private saves outside the host catalog.
 export function startWin31(options) {return launchWin31(startTafDos,options);}
 export {contrastFrame,describeFrame,focusFrame,validateEnhancement} from './enhancement.js';
+export {hudRows} from './hud.js';

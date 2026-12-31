@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D20** — [Semantic recognition and native HUDs](docs/hud.md). Try `npm run designer -- --hud` after designer setup. Optional TAF 1.8 suggestions stay in the editor.
+
 **D19** — [Generate profiles from multiple screens](docs/generate.md). Keep selected FreeDOS captures, compare recurring controls and changing values, and review proposed scenes before export.
 
 **D18** — [Profile designer](docs/designer.md) for real FreeDOS captures, side-by-side tier previews, optional TAF 1.8 assistance and catalog package export. See the guide for the TAF 1.7 host dependency.

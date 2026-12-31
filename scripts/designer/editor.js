@@ -2,6 +2,15 @@ const $=id=>document.getElementById(id);
 const status=s=>$('status').textContent=s;
 const token=location.hash.slice(1);
 const canvases=document.querySelectorAll('figure canvas');
+const strips=Array.from(canvases,c=>{
+  const el=document.createElement('canvas');
+  el.hidden=true;
+  el.style.aspectRatio='auto';
+  c.after(el);
+  return el;
+});
+for(const role of ['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu'])
+  $('role').add(new Option(role,role));
 const coords=['x','y','w','h'];
 let frame,values,profile,index=0,revision=0,selection=0,drag,requestId,proposal;
 const history=[];
@@ -120,6 +129,7 @@ function update() {
   $('scene').value=index;
   $('title').value=s.title;$('desc').value=s.description;
   $('hint').textContent=s.anchors.length+' anchors · '+s.lines.length+' rows · '+s.actions.length+' keys · '+s.meters.length+' meters · '+s.colors.length+' colors';
+  $('fields').textContent=s.hud?.map(b=>b.role+' ('+b.x+','+b.y+')').join(' · ') || 'No bindings. Select a value row or a partially filled bar.';
   $('raw').value=JSON.stringify(profile,null,2);
   $('undo').disabled=!history.length;
   $('remove').disabled=profile.scenes.length<2;
@@ -134,7 +144,11 @@ function refresh() {
     try {
       const result=await post('preview',{profile,mode:$('mode').value,narrow:$('narrow').checked});
       if(current!==revision) return;
-      result.tiers.forEach((p,i)=>paint(canvases[i],p));
+      result.tiers.forEach((p,i)=>{
+        paint(canvases[i],p);
+        strips[i].hidden=!result.hud;
+        if(result.hud) paint(strips[i],result.hud[i]);
+      });
       $('pixel').textContent=result.tiers[3].rgb?'04　Kitty · RGB565':'04　Kitty · native text';
       $('guide').textContent=result.plain;
       const match=result.plain?profile.scenes.findIndex(s=>s.title===result.plain.split('\n')[0] && s.description===result.plain.split('\n')[1]):-1;
@@ -143,7 +157,7 @@ function refresh() {
     }catch(e){
       if (current!==revision) return;
       status(e.message+' · check anchors and field limits');
-      for (const c of canvases) c.width=c.width;
+      for (const c of [...canvases,...strips]) c.width=c.width;
       $('guide').textContent='';
     }
   },65);
@@ -161,7 +175,7 @@ function loadFrame(next) {
   const {manifest:m,width,height,mode}=frame;
   $('app').textContent=m.title+' · '+m.version;
   $('size').textContent=width+' × '+height+' / '+mode;
-  $('inspect').hidden=!next.ai;
+  $('roleAI').hidden=$('inspect').hidden=!next.ai;
   for(const id of ['focus','meter','rgb','contrast']) $(id).hidden=mode==='text';
   $('lines').hidden=mode!=='text';
   paint(base,frame.source);
@@ -212,9 +226,37 @@ function download(blob,ext) {
 }
 on('json',async()=>download(new Blob([JSON.stringify(await post('check',{profile}),null,2)]),'.json'));
 on('pack',async()=>download(await post('export',{profile,version:$('version').value},true),'.tafdos'));
-on('inspect',async()=>{
+function sameMode(){
+  const s=scene();
+  if(s.width!==frame.width || s.height!==frame.height || s.mode!==frame.mode)
+    throw Error('Create a scene for the current capture first.');
+}
+on('recognize',async()=>{
+  sameMode();
+  const id=revision,rules=await post('recognize');
+  if(id!==revision) return;
+  if(!rules.length) throw Error('No clear matches. Select a region and bind it manually.');
+  edit(s=>{s.hud=rules;});
+});
+on('unmap',()=>edit(s=>{delete s.hud;}));
+on('map',()=>{
+  sameMode();
+  const {x,y,w}=pick(),role=$('role').value;
+  const rule={role,x,y,length:w};
+  if (frame.mode==='graphics') {
+    if (['inventory','dialogue','menu'].includes(role)) throw Error('Select a numeric role for a bar.');
+    rule.fill=at(x,y); rule.empty=at(x+w-1,y);
+    if(rule.fill===rule.empty) throw Error('Select the interior of a partially filled bar.');
+  }
+  const next=(scene().hud||[]).filter(a=>a.x!==x||a.y!==y);
+  if(next.length>=8) throw Error('Eight fields maximum.');
+  edit(s=>{s.hud=[...next,rule];});
+});
+on('roleAI',()=>inspect(true));
+on('inspect',()=>inspect(false));
+async function inspect(role){
   resetAI();
-  const id=selection,b=pick(),review=await post('inspect',{box:b});
+  const id=selection,b=pick(),review=await post('inspect',{box:b,role});
   if (id!==selection) return;
   requestId=review.id;$('ai').hidden=false;
   $('request').textContent=review.model+' · '+JSON.stringify(review.request,null,2);
@@ -224,15 +266,20 @@ on('inspect',async()=>{
   }
   $('confirm').hidden=!review.enabled;
   $('ai').scrollIntoView({block:'nearest'});
-});
+}
 on('confirm',async()=>{
   const id=selection;$('confirm').hidden=true;
   const r=await post('suggest',{id:requestId});
   if(id!==selection) return;
-  proposal=r.answer;$('answer').textContent=proposal+' ('+r.refs.join(', ')+')';
+  proposal=r;
+  $('apply').textContent=r.role?'Select suggested role':'Use description';
+  $('answer').textContent=r.answer+' ('+r.refs.join(', ')+')';
   $('apply').hidden=false;
 });
-on('apply',()=>edit(s=>{s.description=proposal;}));
+on('apply',()=>{
+  if(proposal.role){$('role').value=proposal.answer;resetAI();status('Check the selection and choose Bind selection.');}
+  else edit(s=>{s.description=proposal.answer;});
+});
 
 let candidate=null,epoch=0;
 function discard() {

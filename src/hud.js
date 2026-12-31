@@ -1,0 +1,80 @@
+// D20 runtime. All coordinates and role assignments come from the reviewed
+// package. No inference, provider, host callbacks or cross-frame state.
+export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu']);
+const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU'];
+const numeric=role=>roles.indexOf(role)<7;
+function check(ok) {if(!ok) throw Error('Invalid HUD binding');}
+export function validateHud(items,mode,width,height) {
+  check(Array.isArray(items) && items.length>0 && items.length<=8);
+  const text=mode==='text';
+  return Array.from(items,item=>{
+    check(item && Object.getPrototypeOf(item)===Object.prototype && Object.keys(item).every(k=>
+      ['role','x','y','length',...(text?['prefix']:['fill','empty'])].includes(k)));
+    const {role,x,y,length,prefix,fill,empty}=item;
+    check(roles.includes(role) && [x,y,length].every(Number.isInteger) &&
+      x>=0 && y>=0 && y<height && length>0 && x+length<=width);
+    if(text) {
+      if(prefix!==undefined) check(typeof prefix==='string' && /^[ -~]{1,32}$/.test(prefix) && prefix.length<=x);
+      return {role,x,y,length,...(prefix!==undefined?{prefix}:{})};
+    }
+    check(numeric(role) && length>=2 && fill!==empty &&
+      [fill,empty].every(i=>Number.isInteger(i) && i>=0 && i<256));
+    return {role,x,y,length,fill,empty};
+  });
+}
+
+export function readHud(rules,frame,read) {
+  const result=[];
+  for(const {role,x,y,length,prefix,fill,empty} of rules) {
+    let value,ratio;
+    if(frame.mode==='graphics') {
+      const offset=y*frame.width+x;
+      let i=0;
+      while(i<length && frame.indices[offset+i]===fill) i++;
+      const filled=i;
+      while(i<length && frame.indices[offset+i]===empty) i++;
+      if(i!==length) continue;
+      ratio=filled/length;
+      value=Math.round(ratio*100)+'%';
+    } else {
+      if(prefix && read(x-prefix.length,y,prefix.length)!==prefix) continue;
+      value=read(x,y,length).trim();
+      if(!value) continue;
+      if(numeric(role)) {
+        const m=/^(\d{1,9})(?:\s*\/\s*(\d{1,9})|(%))?(?=\s|$|[|║│])/.exec(value);
+        if (!m || (m[2] && !Number(m[2]))) continue;
+        value=m[0].replaceAll(' ','');
+        if(m[2]||m[3]) ratio=Math.min(1,Number(m[1])/Number(m[2]||100));
+      }
+    }
+    result.push({role,label:labels[roles.indexOf(role)],value,...(ratio!==undefined?{ratio}:{})});
+  }
+  return result;
+}
+
+// Each run is printable native text. A host can reserve these rows under
+// a bitmap or paint the same runs into a cell-only terminal.
+export function hudRows(view,cols) {
+  if(!view?.hud?.length || !Number.isInteger(cols) || cols<20) return [];
+  const rows=[];
+  let x=0;
+  for(const {role,label,value,ratio} of view.hud) {
+    const wide=!numeric(role) || value.length>11;
+    const width=wide?cols:Math.floor(cols/(cols>=76?3:cols>=40?2:1));
+    if(!x || x+width>cols) {rows.push([]);x=0;}
+    const row=rows.at(-1);
+    const put=(pos,text,fg)=>row.push({x:x+pos,text,fg,bg:4});
+    put(0,' '+label+' ',11);
+    const start=label.length+2, room=width-start-1;
+    const shown=value.length<=room?value.slice(0,room):value.slice(0,room-3)+'...';
+    const color=ratio!==undefined && ratio<=.25 && role!=='score'?14:15;
+    put(start,shown,color);
+    const size=Math.min(12,room-shown.length-1);
+    if(ratio!==undefined && size>=3) {
+      const count=Math.round(size*ratio);
+      put(start+shown.length+1,'█'.repeat(count)+'░'.repeat(size-count),color===14?14:10);
+    }
+    x=(x+width)%cols;
+  }
+  return rows;
+}

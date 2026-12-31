@@ -13,6 +13,7 @@
 | D17 | [Catalog enhancement profiles](enhancement.md) and optional offline 1.8 help trial | Experimental |
 | D18 | [Profile designer](designer.md), four previews and optional A9 assistance | Experimental |
 | D19 | [Multi-screen profile generator](generate.md) with capture replay and review | Experimental |
+| D20 | [Semantic recognition and native HUD rows](hud.md) | Experimental |
 
 ## D16 goals
 

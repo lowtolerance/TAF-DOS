@@ -1,3 +1,4 @@
+import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
 // Isolated, single-operator workbench. Only CLI-selected trusted code can run.
 import {createServer} from 'node:http';
@@ -10,12 +11,12 @@ import {parseArgs} from 'node:util';
 import {createDosCatalog,readDosPackage} from '../src/catalog.js';
 import {inspectDosPackage,profilePackage,packDosPackage} from '../src/package.js';
 import {describeFrame,validateEnhancement} from '../src/enhancement.js';
-import {demoPackages} from './catalog-demo.mjs';
+import {demoPackages,patrol} from './catalog-demo.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
 import {assistant} from './designer/assist.mjs';
 
-export async function launchDesigner({file,probe,taf18,model}={}) {
+export async function launchDesigner({file,probe,hud,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
@@ -36,10 +37,17 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
   }
   try {
     if (probe) {
-      writeFileSync(join(root,'VIDEO.COM'),beacon());
+      writeFileSync(join(root,'VIDEO.COM'),beacon(hud));
       bytes=packDosPackage({directory:root,files:['VIDEO.COM'],manifest:{
         schema:1,id:'lab.video',title:'Beacon Point',description:'A lighthouse overlooks a sailboat crossing the bay at dusk.',
         author:'TAF-DOS',version:'1.0.0',entry:'VIDEO.COM',display:'vga',storage:'scratch'}});
+    } else if (hud) {
+      writeFileSync(join(root,'PATROL.COM'),patrol());
+      bytes=packDosPackage({directory:root,files:['PATROL.COM'],manifest:{
+        schema:1,id:'lab.patrol',title:'Harbor Patrol',description:'Watch the readings as the patrol advances.',
+        author:'TAF-DOS',version:'1.0.0',entry:'PATROL.COM',display:'vga',storage:'scratch',
+        enhancement:{version:1,scenes:[{mode:'text',width:80,height:25,title:'Night patrol',
+          description:'Press 1 to advance the patrol.',anchors:[{x:2,y:0,value:'HARBOR PATROL'}]}]}}});
     } else bytes=file?readDosPackage(resolve(file)):demoPackages()[0].bytes;
     manifest=inspectDosPackage(bytes).manifest;
     if (manifest.display!=='vga'||manifest.storage!=='scratch'||manifest.grants.length)
@@ -118,6 +126,7 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
         case '/clear':
           samples.length=0;
           return send({count:0});
+        case '/recognize': return send(recognize(frozen));
         case '/generate': return send(generate(samples));
         case '/recall':
           if (!Number.isInteger(data.index) || !samples[data.index]) throw Error('Sample unavailable');
@@ -126,7 +135,7 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
           return send({...capture(frozen),serial:++serial,manifest,ai:!!ai,error});
         case '/preview': return send(preview(frozen,data));
         case '/check': return send(validateEnhancement(data.profile));
-        case '/inspect': if (ai) return send(ai.inspect(frozen,data.box)); break;
+        case '/inspect': if (ai) return send(ai.inspect(frozen,data.box,data.role===true)); break;
         case '/suggest': if (ai) return send(await ai.suggest(data.id)); break;
         case '/export': return send(profilePackage(bytes,data.profile,data.version),'application/octet-stream');
       }
@@ -136,7 +145,7 @@ export async function launchDesigner({file,probe,taf18,model}={}) {
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},
+  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},
     taf18:{type:'string'},model:{type:'string'}}});
   const studio=await launchDesigner(values);
   console.log('Open this private address locally. Ctrl+C closes the designer.\n'+studio.url);

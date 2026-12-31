@@ -287,3 +287,26 @@ test('D17 F9 keeps the guest interactive and restores the source on a scene chan
   ui.key('f9');
   assert.match(ui.read(),/Original DOS/);
 });
+
+test('D20 F8 toggles native HUD and releases the key when the binding disappears',t=>{
+  const job=Promise.withResolvers(),keys=[];
+  let paint;
+  const ui=terminal(t,{list:()=>[app('one')],launch(id,{onFrame}){
+    paint=onFrame;
+    return {key:k=>keys.push(k),kill:()=>job.resolve(null),done:job.promise};
+  }},40,14);
+  ui.input.write('\r\r');
+  const frame={mode:'text',width:40,height:14,bytes:Buffer.alloc(560,32),
+    cursor:{row:0,col:0,visible:false},flags:Buffer.alloc(560),
+    fg:Array(560).fill(0xffffff),bg:Array(560).fill(0)};
+  frame.bytes.write('Last line',520);
+  paint(frame,{hud:[{role:'ammo',value:'48',label:'AMMO'}]});
+  assert.match(ui.read(),/AMMO/);
+  ui.key('f8');
+  assert.match(ui.read(),/Last line/);
+  ui.key('f8');
+  assert.match(ui.read(),/AMMO/);
+  paint(frame,null);
+  ui.key('f8');
+  assert.deepEqual(keys,['f8']);
+});

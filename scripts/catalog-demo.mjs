@@ -68,6 +68,16 @@ function story(title,scenes) {
   return Buffer.concat([bytes,links,...pages]);
 }
 
+// Same interface, different live readings. D20 detects these from VGA text.
+export function patrol() {
+  const station=(hp,ammo,fuel,next)=>['NIGHT PATROL',[
+    'HP: '+hp+'/100   Ammo: '+ammo+'   Fuel: '+fuel+'%',
+    'Inventory: Compass, rope, flare',
+    'Dialogue: The fog is lifting.'
+  ],[['Advance patrol',next]]];
+  return story('HARBOR PATROL',[station(85,12,75,1),station(20,9,35,0)]);
+}
+
 const run=[
   ['01   /   A light in the fog',[
     'Three flashes beyond the jetty. A skiff has lost its engine.',

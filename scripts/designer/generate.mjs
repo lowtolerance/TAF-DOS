@@ -1,3 +1,4 @@
+import {recognize} from './recognize.mjs';
 // D19. Only pixels and cells participate. Never use host identities, input
 // history or an AI provider to classify a capture.
 import {describeFrame,validateEnhancement} from '../../src/enhancement.js';
@@ -106,6 +107,8 @@ function analyze(group,others,n) {
   if(mode==='text') scene.title=scene.anchors[0].value.slice(0,48).trim();
   scene.description=mode==='text'?'Read the current DOS screen and available choices.':
     scene.focus?'Detail around the changing region.':'Full indexed graphics screen.';
+  const hud=recognize(f);
+  if(hud.length) scene.hud=hud;
   return {scene,count,bounds,stable:data.length-count};
 }
 

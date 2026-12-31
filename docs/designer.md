@@ -1,5 +1,7 @@
 # D18 · Profile designer
 
+See [D20 HUDs](hud.md) for role detection, manual binding, the examples and optional role suggestions.
+
 Use [Screen Study](generate.md) to generate a draft from multiple captured screens.
 
 Create a [D17 enhancement profile](enhancement.md) from an actual FreeDOS

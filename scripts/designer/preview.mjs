@@ -1,6 +1,6 @@
 import {paintDosCells,pixelsFor} from '../../src/dos-render.mjs';
 import {contrastFrame,focusFrame,describeFrame,validateEnhancement} from '../../src/enhancement.js';
-import {readerCells} from '../catalog-ui.mjs';
+import {hudCells,readerCells} from '../catalog-ui.mjs';
 import {glyphs} from '../console-tty.js';
 import {makeCaps,PALETTE16,nearest16,colorSgr} from '@lowtolerance/taf/term/caps';
 
@@ -49,7 +49,9 @@ export function preview(frame,{profile,mode='enhanced',narrow=false}) {
   const reading=mode==='reader' && view;
   const source=reading?readerCells(view,cols,rows):zoom;
   const classic=reading || mode==='original'?source:contrastFrame(source,view);
-  return {plain:view?.plain??'',profile:checked,
+  const strip=mode==='enhanced'?hudCells(view,cols):null;
+  const hud=strip && [16,256,'truecolor','truecolor'].map(c=>cells(strip,c,cols,strip.height));
+  return {hud,plain:view?.plain??'',profile:checked,
     tiers:[cells(classic,16,cols,rows),cells(source,256,cols,rows),
       cells(source,'truecolor',cols,rows),reading?cells(source,'truecolor',cols,rows):bitmap(source)]};
 }
