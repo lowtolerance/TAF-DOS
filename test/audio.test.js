@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { installAudio } from '../src/audio.js';
+import { installOpl } from '../src/audio-opl.js';
 import { startTafDos } from '../src/index.js';
 import { audioProbe } from './audio.js';
 
@@ -142,4 +143,15 @@ test('DAC requests are bounded even for tiny auto-init blocks, stereo is mixed a
   assert.equal(pulls,128);
   assert.equal(pcm[0].readInt16LE(0),32767);
   assert.equal(pcm[0].readInt16LE(2),4915);
+});
+
+test('An FM listener sees register writes in order, and not the timer registers', () => {
+  const seen=[], ports=new Map();
+  installOpl((port,key,fn)=>ports.set(port+key,fn),()=>{},()=>0,22050,441,(reg,value)=>seen.push([reg,value]));
+  const write=(port,reg,value)=>{ ports.get(port+'write8')(reg); ports.get(port+1+'write8')(value); };
+  write(0x388,0x20,0x01);
+  write(0x388,0x04,0x60);
+  write(0x38a,0xb0,0x31);
+  ports.get(0x388+'write16')(0x3f43);
+  assert.deepEqual(seen,[[0x20,1],[0x1b0,0x31],[0x43,0x3f]]);
 });

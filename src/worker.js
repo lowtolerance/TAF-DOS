@@ -18,7 +18,10 @@ import { extraDisks } from './extras.js';
 import { openGame, snapshot } from './storage.js';
 
 if (parentPort) await run(input,parentPort);
-export async function run(workerData,port) {
+// tap is optional and only for a host that runs this in its own process. It receives each
+// borrowed frame with the VM, and each FM register write, instead of a serialized frame.
+// Read the frame at once and answer with {videoAck:true} on the port.
+export async function run(workerData,port,tap) {
   const { tempDrive, resourceDir, fossil, maintenance, xms, channel, directory, drops, command, before, cwd } = workerData;
   const {apiChannel,video,sound,network,idleKeys}=workerData;
   const sysApi=workerData.apiDriver==='sys';
@@ -99,11 +102,11 @@ export async function run(workerData,port) {
     pending = [];
   }
   function initialize(){
-    if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame:compactFrame(frame)}));
+    if (video) display=installVideo(vm,workerData.fps,frame=>tap?.frame ? tap.frame(frame,vm) : port.postMessage({frame:compactFrame(frame)}));
     if (idleKeys && !checkpoint?.legacySystem) installKeyIdle(vm.v86.cpu,()=>display.quiet());
     if (sound) disposeAudio=installAudio(vm,pcm=>{
       if (audioPending<4) { audioPending++; port.postMessage({audio:pcm}); }
-    });
+    },undefined,{onFm:tap?.fm});
     if (apiChannel) installDoorApi(vm,apiChannel);
     if (workerData.paceSerial) pacing=paceSerial(vm.v86,undefined,workerData.lowMemory);
     if (workerData.overlayMoves) accelerateOverlayMoves(vm.v86.cpu);

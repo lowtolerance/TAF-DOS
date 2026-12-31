@@ -38,7 +38,8 @@ function oplTimers(now) {
   };
 }
 
-export function installOpl(replace,advance,now,rate,frame) {
+// onWrite sees every register write that reaches the chip, just after it.
+export function installOpl(replace,advance,now,rate,frame,onWrite) {
   const chip=new OPL3(), timers=oplTimers(now);
   const ratio=chip.sampleRate/rate;
   const left=new Float32Array(Math.ceil(frame*ratio)), right=new Float32Array(left.length);
@@ -49,6 +50,7 @@ export function installOpl(replace,advance,now,rate,frame) {
     if (reg>=2 && reg<=4) return timers.write(reg,value);
     advance();
     chip.write(reg,value);
+    onWrite?.(reg,value);
     quiet=0;
   }
   // SB16 aliases, AdLib and the OPL3 upper bank. Word OUT has its own

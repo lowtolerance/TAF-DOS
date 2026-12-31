@@ -72,3 +72,9 @@ Provide a screen with `cols`, `rows`, `clear()`, `hideCursor()`, `showCursor(row
 Use the original indices and palette for an indexed transport when available. Draw plain text or report the dimensions of a graphical frame for a text-only client. No image-to-text recognition is included. On a graphics downgrade, release prior bitmap resources before repainting with cells. When resuming, renegotiate from the new connection and send a full first frame. Never reuse the previous connection's bitmap reference.
 
 The test program in `test/video.S` sets BIOS text mode, writes directly to B800h, reads keys through INT 16h, draws in mode 13h and installs a custom font. `test/mouse.S` checks real PS/2 packets. These probes exercise the device paths. Check individual games, drivers and timing-sensitive demos separately.
+
+## Draw by instruction (experiment)
+
+`run(options, port, tap)` in `src/worker.js` takes an optional tap, for a host that runs a guest in its own process. `tap.frame(frame, vm)` gets each captured frame before it is serialized, and `tap.fm(register, value)` gets each AdLib write. Answer every frame with `port.emit('message', {videoAck: true})`. Without a tap nothing changes, and `startTafDos` does not use one.
+
+`play-taf-dos.mjs` in TAF-Retro, under `experiments/dos-stream` on `experimental/nes-stream`, uses this to send a program as drawing commands and notes.
