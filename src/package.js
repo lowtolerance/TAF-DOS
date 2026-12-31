@@ -125,11 +125,25 @@ export function packDosPackage({directory,manifest,files}) {
     return {path,data};
   });
   entries.sort((a,b)=>a.path<b.path ? -1 : a.path>b.path ? 1 : 0);
+  return assemble(manifest,entries,maxPayload-remaining);
+}
+
+// Rebuild only the manifest. No extraction or caller-supplied payload paths.
+export function profilePackage(input,enhancement,version) {
+  const {manifest,entries,size}=unpackDosPackage(input);
+  const next=validateManifest({...manifest,version,enhancement});
+  const old=manifest.version.split('.').map(Number);
+  const delta=version.split('.').map((n,i)=>Number(n)-old[i]).find(n=>n!==0);
+  check(delta>0,'choose a newer version');
+  return assemble(next,entries,size);
+}
+
+function assemble(manifest,entries,size) {
   const header=encode(indexOf(manifest,entries));
   // Validate the actual guest geometry including implicit directories,
   // duplicate FAT names, the root table, cluster rounding and disk capacity.
   checkDiskLayout(entries);
-  const bytes=Buffer.alloc(prefix+header.length+maxPayload-remaining+trailer);
+  const bytes=Buffer.alloc(prefix+header.length+size+trailer);
   magic.copy(bytes);
   bytes.writeUInt32LE(header.length,magic.length);
   let offset=prefix+header.copy(bytes,prefix);

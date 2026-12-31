@@ -13,6 +13,7 @@
     "compat": "node scripts/compat.mjs",
     "catalog": "node scripts/catalog.mjs",
     "demo:catalog": "node scripts/catalog-demo.mjs",
+    "designer": "node scripts/designer.mjs",
     "sdk": "node scripts/sdk.mjs",
     "demo:sdk": "node scripts/sdk-demo.mjs",
     "setup": "node scripts/provision.js",

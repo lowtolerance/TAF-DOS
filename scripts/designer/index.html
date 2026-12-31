@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TAF-DOS • Profile designer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1017;color:#eaf1fa;font:14px system-ui,sans-serif;color-scheme:dark}main{max-width:1600px;margin:auto;padding:18px 3vw}
+header,.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{padding:0 0 16px;border-bottom:1px solid #283341;margin-bottom:16px}
+h1,h2,p{margin:0}h1{font-size:19px;letter-spacing:-.4px}h2{font-size:15px}small,label,summary{color:#b8c5d8;font-size:13px}summary{cursor:pointer}
+b,.tag{color:#65ead4;font:600 12px monospace;letter-spacing:1px}.grow{flex:1;min-width:0}button,input,textarea,select{font:inherit;color:inherit;background:#202b3c;border:1px solid #39475b;border-radius:6px;padding:7px 10px;max-width:100%}button{cursor:pointer;font-weight:550}button:hover,button:focus-visible{border-color:#66edd9}button:disabled{opacity:.45;cursor:default}
+.primary{color:#052b27;background:#67e7cd;border-color:transparent}input,textarea{background:#0e151f}textarea{width:100%;resize:vertical}#raw,pre{font:13px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);gap:16px}article,aside,figure{background:#141c28;border:1px solid #2a3748;border-radius:10px;margin:0;min-width:0;padding:14px}
+article,aside{display:flex;flex-direction:column;gap:10px}
+canvas{display:block;width:100%;background:#020306;image-rendering:pixelated}
+#source{touch-action:none;cursor:crosshair}#coords input{width:65px;padding:5px}
+#status{font-size:13px;color:#ffcf85;min-height:19px}
+nav{margin:18px 0 10px}.tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}figure{padding:10px}figure:first-child{border-color:#47baa8}figcaption{font-size:13px;margin-bottom:9px;font-weight:650}
+figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max-height:660px;overflow:auto}#hint{color:#a1afc3;font-size:13px}#inspectCrop{max-width:300px}
+[hidden]{display:none!important}details>*{margin-top:8px}#desc{width:100%}#version{width:90px}#key{width:95px}
+@media(max-width:950px){.tiers{grid-template-columns:repeat(2,1fr)}.stage{display:block}aside{margin-top:12px;max-height:none}}@media(max-width:520px){main{padding:12px}article,aside{padding:10px}.tiers{display:flex;overflow:auto}.tiers figure{flex:0 0 76vw}}
+</style>
+<main>
+<header><b>TAF-DOS</b><h1 class="grow">Profile designer</h1><button id="json">Save JSON</button><label>Version <input id="version"></label><button id="pack" class="primary">Build package</button></header>
+<div class="stage">
+<article>
+<div class="row"><h2 id="app" class="grow">Starting FreeDOS…</h2><small id="size"></small><button id="capture">Capture</button></div>
+<canvas id="source" aria-label="Frozen DOS screen. Drag to select a region or enter coordinates below."></canvas>
+<div class="row" id="coords"><label>X <input type="number" id="x" value="0" min="0"></label><label>Y <input type="number" id="y" value="0" min="0"></label><label>W <input type="number" id="w" value="1" min="1"></label><label>H <input type="number" id="h" value="1" min="1"></label><small id="sample"></small></div>
+<div class="row"><small class="grow">Frozen view · DOS keeps running</small><input id="key" placeholder="2 or enter" aria-label="DOS key"><button id="send">Send key & capture</button></div>
+</article>
+<aside>
+<div class="row"><select class="grow" id="scene" aria-label="Scene"></select><button id="add">+ Scene</button><button id="remove">Remove</button></div>
+<label class="row">Title <input id="title" maxlength="48" class="grow"></label>
+<label>Description<textarea id="desc" rows="2" maxlength="160"></textarea></label>
+<div class="row"><b>SELECTION</b><small>Drag on the source to map a region</small></div>
+<div class="row"><button id="anchor">Add anchor</button><button id="lines">Read rows</button><button id="focus">Focus</button><button id="meter">Meter</button><input type="color" id="rgb" value="#ffff55" aria-label="Contrast color"><button id="contrast">Recolor</button></div>
+<div class="row"><input id="action" size="5" placeholder="Key" aria-label="Action key"><input id="label" placeholder="Action label" class="grow" aria-label="Action label"><button id="bind">Add key</button></div>
+<div id="hint"></div><div class="row"><button id="undo">Undo</button><button id="draft">Suggest locally</button><button id="inspect" hidden>Review for 1.8</button></div>
+<div id="ai" hidden><pre id="request"></pre><canvas id="inspectCrop" hidden></canvas><button id="confirm">Send reviewed selection</button><pre id="answer"></pre><button id="apply" hidden>Use description</button></div>
+<details><summary>Profile JSON · edit or paste to import</summary><textarea id="raw" rows="10" spellcheck="false"></textarea><button id="import">Validate & load</button></details>
+<div id="status" role="status"></div>
+</aside>
+</div>
+<nav><h2 class="grow">Terminal previews</h2><select id="mode" aria-label="Display"><option value="enhanced">Enhanced</option><option value="original">Original</option><option value="reader">Reader</option></select><label><input type="checkbox" id="narrow"> 40 × 14 cells</label></nav>
+<div class="tiers"><figure><figcaption class="tag">01　ANSI 16 · CP437</figcaption><canvas></canvas></figure><figure><figcaption>02　ANSI 256</figcaption><canvas></canvas></figure><figure><figcaption>03　Truecolor</figcaption><canvas></canvas></figure><figure><figcaption id="pixel">04　Kitty</figcaption><canvas></canvas></figure></div>
+<pre id="guide" aria-live="polite"></pre>
+</main>
+<script type="module" src="/editor.js"></script>
+</html>

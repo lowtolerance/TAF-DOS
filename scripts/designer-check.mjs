@@ -1,0 +1,108 @@
+import {createHash} from "node:crypto";
+// Optional integration check with TAF 1.7, a 1.8 checkout and Playwright.
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {launchDesigner} from './designer.mjs';
+import {assistant} from './designer/assist.mjs';
+import {inspectDosPackage} from '../src/package.js';
+import {demoPackages} from './catalog-demo.mjs';
+
+const {chromium}=createRequire(import.meta.url)('playwright');
+const [taf18,executablePath]=process.argv.slice(2);
+const directory=mkdtempSync(join(tmpdir(),'taf-design-check-'));
+const browser=await chromium.launch({executablePath});
+const errors=[];
+async function check(options,fn) {
+  const studio=await launchDesigner(options);
+  const page=await browser.newPage({viewport:{width:1400,height:1150}});
+  page.setDefaultTimeout(25000);
+  page.on('pageerror',e=>errors.push(e.message));
+  try {
+    const url=new URL(studio.url);
+    assert.equal((await fetch(url.origin+'/capture',{method:'POST',
+      headers:{origin:url.origin},body:'{}'})).status,400);
+    await page.goto(studio.url);
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.length>0);
+    if (!((await page.textContent('#status')).includes('Matched'))) await page.click('#capture');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Matched'));
+    await fn(page);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();await studio.close();}
+}
+
+try {
+  const file=join(directory,'changed.tafdos');
+  await check({taf18},async p=>{
+    await p.fill('#desc','Weather advisory');
+    await p.locator('#desc').blur();
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('Weather advisory'));
+    await p.click('#inspect');
+    await p.waitForSelector('#request:visible');
+    assert.equal(await p.isVisible('#confirm'),false);
+    const dl=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await dl).saveAs(file);
+    const result=inspectDosPackage(readFileSync(file));
+    assert.equal(result.manifest.enhancement.scenes[0].description,'Weather advisory');
+    assert.equal(result.manifest.version,'1.0.1');
+    assert.deepEqual(result.files,inspectDosPackage(demoPackages()[0].bytes).files);
+    await p.fill('#key','2');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('Alongside'));
+    console.log('Signal Run: text review, key input, new capture, payload and version passed');
+  });
+  await check({file},async p=>{
+    assert.equal(await p.inputValue('#desc'),'Weather advisory');
+    await p.check('#narrow');
+    await p.selectOption('#mode','reader');
+    await p.waitForFunction(()=>[...document.querySelectorAll('figure canvas')].every(c=>c.width===400 && c.height===280));
+    console.log('Catalog relaunch without 1.8 and 40x14 reader passed');
+  });
+  await check({probe:true,taf18},async p=>{
+    assert.match(await p.textContent('#pixel'),/RGB565/);
+    const sample=()=>p.locator('figure canvas').evaluateAll(cs=>cs.map(c=>c.toDataURL())).then(values=>values.map(s=>createHash("sha256").update(s).digest("hex")));
+    const before=await sample();
+    assert.equal(new Set(before).size,4);
+    const r=await p.locator('#source').boundingBox();
+    await p.mouse.move(r.x+r.width*.64,r.y+r.height*.1);
+    await p.mouse.down();
+    await p.mouse.move(r.x+r.width*.94,r.y+r.height*.7);
+    await p.mouse.up();
+    await p.click('#focus');
+    await p.waitForFunction(()=>document.querySelectorAll('figure canvas')[3].width<120);
+    const zoom=await sample();
+    zoom.forEach((v,i)=>assert.notEqual(v,before[i]));
+    await p.click('#inspect');
+    await p.waitForSelector('#inspectCrop:visible');
+    assert.ok(await p.locator('#inspectCrop').evaluate(c=>c.width<120));
+    await p.click('#undo');
+    await p.waitForFunction(()=>document.querySelectorAll('figure canvas')[3].width===320);
+    assert.deepEqual(await sample(),before);
+    await p.selectOption('#mode','original');
+    await p.waitForFunction(()=>!document.querySelector('#pack').disabled);
+    assert.deepEqual(await sample(),before);
+    console.log('Beacon Point: four distinct previews, region drag, crop review, undo and original passed');
+  });
+  let called=0;
+  const ai=await assistant(taf18,null,async function*(messages,{image}) {
+    called++;
+    assert.ok(image.length>20);
+    yield '{"answer":"A beacon","refs":["IMG"]}';
+  });
+  try {
+    const image={mode:'graphics',width:3,height:1,rgba:Buffer.alloc(12,255)};
+    const box={x:0,y:0,w:1,h:1};
+    const first=ai.inspect(image,box),second=ai.inspect(image,box);
+    await assert.rejects(ai.suggest(first.id));
+    assert.equal(called,0);
+    assert.equal((await ai.suggest(second.id)).answer,'A beacon');
+    await assert.rejects(ai.suggest(second.id));
+    assert.equal(called,1);
+  } finally {ai.close();}
+  console.log('TAF 1.8 synthetic provider, single-use consent and stale review rejection passed',process.platform);
+} finally {
+  await browser.close();
+  rmSync(directory,{recursive:true,force:true,maxRetries:4});
+}

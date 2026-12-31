@@ -11,6 +11,7 @@
 | D15 | [Shared saves, reconnects and timed multiplayer checks](multiplayer.md) in disposable worlds | Experimental |
 | D16 | [Windows 3.1 compatibility study](windows-31.md) | FreeDOS prerequisites tested. Windows media test pending |
 | D17 | [Catalog enhancement profiles](enhancement.md) and optional offline 1.8 help trial | Experimental |
+| D18 | [Profile designer](designer.md), four previews and optional A9 assistance | Experimental |
 
 ## D16 goals
 

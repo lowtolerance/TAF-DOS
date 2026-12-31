@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D18** — [Profile designer](docs/designer.md) for real FreeDOS captures, side-by-side tier previews, optional TAF 1.8 assistance and catalog package export. See the guide for the TAF 1.7 host dependency.
+
 **D17** — [Application enhancement profiles](docs/enhancement.md) add a keyboard reader, contextual choices, indexed graphics focus and ANSI 16 contrast controls. Try F9 in Signal Run or Night Ledger with `npm run demo:catalog`.
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.

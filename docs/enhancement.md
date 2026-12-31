@@ -129,3 +129,5 @@ This is functional coverage. Physical displays, visual quality, screen
 readers, remote transport latency and third-party applications still need
 separate review. The graphics test uses a DOS video probe. No live board
 or model was needed.
+
+Use the [D18 designer](designer.md) to select regions on a running DOS application and export a versioned package for review.
