@@ -52,6 +52,9 @@ figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max
 <div id="adaptiveOptions" hidden>
 <small>For ordinary proportional text, leave clear columns between letters. Keep two captures with unchanged lettering and moving scenery to estimate ink colors.</small>
 <div class="row"><label>Ink indices <input id="inks" value="230,231" size="14"></label><button id="infer">Estimate inks</button></div>
+<div class="row"><label>Kerning (min,max px) <input id="kerning" placeholder="-1,2" size="7"></label>
+<label>Glyph count <input id="glyphCount" type="number" min="1" max="40"></label></div>
+<small>For nonrepeating scenery, fill both fields and start at the first glyph. Negative spacing overlaps. Leave tile blank, overlap and word gap zero, touching off.</small>
 <div class="row"><label>Overlap (px) <input id="overlap" type="number" min="0" max="4" value="0"></label>
 <label>Background tile (x,y,w,h) <input id="tile" size="15" placeholder="optional"></label></div>
 <small>Overlap or a tile enables exact matching. Start at the first glyph. Use a clean repeating patch, no word gap and leave touching mode off.</small>

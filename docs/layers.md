@@ -55,3 +55,5 @@ checks decoded ANSI 16, ANSI 256, truecolor and Kitty output in memory with
 80- and 40-column HUDs. The browser suite rebinds health, exports the package
 and reopens it offline. These tests use the included demo and synthetic
 fixtures. They do not qualify third-party games or physical terminals.
+
+For fields of known character count on nonrepeating scenery, see [D25](kerning.md).
