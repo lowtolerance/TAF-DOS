@@ -4,10 +4,10 @@ The standalone project was tested independently on December 30, 2026. Both insta
 
 | Standalone suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Linux x64, Node 24.24.0 | 195 | 0 | 0 |
-| Windows x64, Node 26.15.1 | 191 | 0 | 4 |
+| Linux x64, Node 24.24.0 | 214 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 209 | 0 | 5 |
 
-The four Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
+The five Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified FreeDOS media. The upstream cross-build itself was not repeated in this run.
 
 ## Repeat the checks
 
@@ -36,6 +36,7 @@ node scripts/ipx-probe-build.mjs --check
 node scripts/network-serial-build.mjs --check
 node scripts/relay-d15-build.mjs --check
 node scripts/shared-world-build.mjs --check
+node scripts/win31-probe-build.mjs --check
 ```
 
 | Area | What the tests demonstrate |
@@ -52,6 +53,9 @@ node scripts/shared-world-build.mjs --check
 | D13.1 · [Compatibility](video.md) | Idle polling, guest wakeup, shared-drive temporary files and checkpoint profile checks |
 | D14 · [Performance](performance.md) | Catalog warm and cold starts, FAT layout checks, sparse ANSI updates and byte-exact frame reconstruction |
 | D15 · [Multiplayer](multiplayer.md) | Shared score, competing locks and writes, backup, forced disconnect, reconnect, simultaneous IPX rooms and cancellation |
+| D16 · [Windows 3.1 study](windows-31.md) | FreeDOS XMS transfer, 16-bit protected mode, 640×480 VGA, PS/2 mouse, ANSI 16 zoom, private setup and document persistence with a synthetic DOS installer |
+
+The D16 tests used an original DOS program to check the installer drive, standard-mode launch arguments and document contents across four fresh guests. A Linux pseudo-terminal also exercised zoom, panning and PS/2 input. No licensed Windows 3.1 media was available. Windows Setup, Program Manager, Windows drivers and Notepad remain unverified.
 
 Separate upgrade checks on both hosts resumed a D13 VGA checkpoint twice in fresh guests. A Linux check sent a real FreeDOS mode 13h screen through the Nightline IDX1 adapter with simulated SSH and Telnet transports. All 64,000 indices and 768 palette bytes matched. Synthetic checks covered graphics withdrawal and retiring the old bitmap.
 

@@ -14,6 +14,8 @@ export {createDosCatalog} from './catalog.js';
 export {packDosPackage,inspectDosPackage} from './package.js';
 export {createDosNetwork} from './network.js';
 import {desktopProfile} from './desktop.js';
+import {launchWin31} from './win31.js';
+export {inspectWin31,reviewWin31Media} from './win31.js';
 
 // Each call owns one VM. Resolve only after the worker has actually exited.
 // The caller owns startup and session deadlines, plus the exclusive game slot.
@@ -257,3 +259,6 @@ export function startTafDesktop(options) {
   };
   return guest;
 }
+
+// D16 keeps licensed setup media and private saves outside the host catalog.
+export function startWin31(options) {return launchWin31(startTafDos,options);}

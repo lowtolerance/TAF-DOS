@@ -9,6 +9,7 @@
   },
   "scripts": {
     "multiplayer": "node scripts/multiplayer.mjs",
+    "win31": "node scripts/win31.mjs",
     "compat": "node scripts/compat.mjs",
     "catalog": "node scripts/catalog.mjs",
     "demo:catalog": "node scripts/catalog-demo.mjs",
