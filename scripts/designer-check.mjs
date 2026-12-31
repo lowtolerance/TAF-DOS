@@ -165,6 +165,20 @@ try {
     console.log('D21 bitmap detection, labeled font training, export, fresh offline launch and HUD updates passed');
   });
   const tideFile=join(directory,'tide.tafdos');
+  await check({joined:true},async p=>{
+    await p.click('#bitmap summary');
+    assert.ok(await p.isChecked('#joined'));
+    assert.match(await p.textContent('#guide'),/HP 081\/100/);
+    for(const [id,v] of Object.entries({x:34,y:157,w:86,h:14,inks:'230,231'})) {
+      await p.fill('#'+id,String(v));
+      await p.locator('#'+id).blur();
+    }
+    await p.click('#bindFont');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Bound health'));
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 019/100'));
+    console.log('D23 joined glyphs with shared palette indices passed');
+  });
   await check({adaptive:true},async p=>{
     async function select(x,w) {
       for(const [id,v] of Object.entries({x,y:157,w,h:14})) {

@@ -7,12 +7,13 @@ function check(ok) {if(!ok) throw Error('Invalid proportional OCR settings');}
 
 export function proportionalSpec(input) {
   check(input && Object.getPrototypeOf(input)===Object.prototype &&
-    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs'].includes(k)));
+    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined'].includes(k)));
   const {inks,h,threshold=95,space=0,glyphs}=input;
   check(Array.isArray(inks) && integer(inks.length,1,8) &&
     new Set(inks).size===inks.length && Array.from(inks).every(i=>integer(i,0,255)));
   check(integer(h,1,32) && integer(threshold,75,100) && integer(space,0,64));
   const spec={inks:[...inks],h,threshold,space};
+  if(input.joined!==undefined) {check(typeof input.joined==='boolean');spec.joined=input.joined;}
   if(glyphs===undefined) {
     check([7,14,21,28].includes(h));
     return spec;
@@ -94,6 +95,7 @@ function similarity(mask,template,custom) {
 }
 export function readProportional(frame,rule) {
   const {glyphs,h,space,threshold}=rule.adaptive;
+  if(rule.adaptive.joined) return readJoined(frame,rule);
   const parts=splitRow(frame,rule);
   const reject=(reason,confidence=0)=>({accepted:false,confidence,reason});
   if(!parts.length) return reject('No usable glyphs');
@@ -114,4 +116,68 @@ export function readProportional(frame,rule) {
     value+=char;
   }
   return {accepted:true,value,confidence};
+}
+
+// Walk the row backwards. Keep the best two distinct suffix readings at
+// each column so a locally attractive split cannot hide a competing parse.
+function readJoined({indices,width,height},{x,y,length,adaptive}) {
+  const {h,inks,space,glyphs,threshold}=adaptive;
+  const reject=(reason,confidence=0)=>({accepted:false,confidence,reason});
+  if(!indices || indices.length!==width*height || !integer(length,1,640) ||
+    !integer(x,0,width-length) || !integer(y,0,height-h)) return reject('Invalid row');
+  const colors=new Uint8Array(256),row=new Uint8Array(length*h);
+  inks.forEach((v,i)=>{colors[v]=i+1;});
+  const counts=[0];
+  for(let i=0;i<length;i++) {
+    let n=0;
+    for(let j=0;j<h;j++) {
+      const c=colors[indices[(y+j)*width+x+i]];
+      row[i*h+j]=c;
+      if(c) n++;
+    }
+    counts.push(counts[i]+n);
+  }
+  const table=Object.entries(glyphs??alphabet(h)).map(([ch,t])=>{
+    const strokes=[];
+    for(let k=0;k<t.length;k++) if(t[k]!=='0') strokes.push(k);
+    return {ch,t,strokes,w:t.length/h};
+  });
+  const paths=Array.from({length:length+1},()=>[]);
+  paths[length].push({value:'',covered:0,cost:0,score:100,gap:0,size:0});
+  for(let i=length-1;i>=0;i--) {
+    const list=paths[i];
+    function offer(p) {
+      const old=list.findIndex(q=>q.value===p.value);
+      if(old>=0 && list[old].cost<=p.cost) return;
+      if(old>=0) list.splice(old,1);
+      list.push(p);
+      list.sort((a,b)=>a.cost-b.cost);
+      if(list.length>2) list.pop();
+    }
+    // Allow isolated speckles in the margins and inter-letter gaps.
+    const n=counts[i+1]-counts[i];
+    if(!n || (n===1 && h>=4)) for(const p of paths[i+1]) offer({...p,gap:p.gap+1,cost:p.cost+4*n});
+    if(!n) continue;
+    candidate: for(const {ch,t,w,strokes} of table) {
+      const end=i+w;
+      if(end>length || !paths[end].length) continue;
+      const extra=counts[end]-counts[i]-strokes.length;
+      if(extra<0 || extra*3>strokes.length) continue;
+      for(const k of strokes) {
+        const c=row[i*h+k];
+        if(!c || (glyphs && c!==Number(t[k]))) continue candidate;
+      }
+      const score=Math.floor(400*strokes.length/(4*strokes.length+extra));
+      for(const p of paths[end]) {
+        if(p.size>=40) continue;
+        const blank=space && p.gap>=space && p.size?' ':'';
+        offer({value:ch+blank+p.value,size:p.size+1,covered:p.covered+strokes.length,gap:0,cost:p.cost+100*extra/strokes.length,score:Math.min(score,p.score)});
+      }
+    }
+  }
+  const [best,next]=paths[0];
+  if(!best?.size || 4*best.covered<3*counts[length]) return reject('No complete reading');
+  if(best.score<threshold) return reject('Below threshold',Math.max(0,best.score));
+  if(next && next.cost-best.cost<4) return reject('Ambiguous reading',best.score);
+  return {accepted:true,value:best.value,confidence:best.score};
 }

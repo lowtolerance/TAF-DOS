@@ -13,9 +13,12 @@ export const tideScene={...watchScene,title:'Tide Watch',hud:[
   {role:'ammo',x:194,y:157,length:32,adaptive:{h:14,inks:[230,231]}},
   {role:'inventory',x:272,y:160,length:41,adaptive:{h:7,inks:[230,231]}}
 ]};
-function tidePanel(pixels,second) {
+export const surfScene={...tideScene,title:'Surf Watch',hud:tideScene.hud.map(r=>({
+  ...r,adaptive:{...r.adaptive,joined:true}
+}))};
+function tidePanel(pixels,second,joined) {
   for(let y=1;y<23;y++) for(let x=0;x<320;x++)
-    pixels[y*320+x]=112+(x+3*y+(second?19:0))%42;
+    pixels[y*320+x]=joined && (x+7*y+(second?13:0))%37===0 ? 230+(x%2) : 112+(x+3*y+(second?19:0))%42;
   function draw(x,y,text,scale) {
     for (const ch of text) {
       const mask=builtIn[ch];
@@ -27,7 +30,7 @@ function tidePanel(pixels,second) {
             pixels[(y+j*scale+a)*320+x+b]=j<3?231:230;
         x+=scale;
       }
-      x+=scale;
+      if(!joined) x+=scale;
     }
   }
   draw(2,5,'HP',2);draw(35,5,second?'019/100':'081/100',2);
@@ -59,7 +62,7 @@ export function watch(adaptive=false) {
       for(let i=0;i<bits.length;i++) if(bits[i]==='1') pixels[(8+Math.floor(i/6))*320+x+i%6]=229;
       x+=6;
     }
-    if(adaptive) tidePanel(pixels,ammo==='09');
+    if(adaptive) tidePanel(pixels,ammo==='09',adaptive==='joined');
     pixels[23*320+1]=Number(ammo);
     return pixels;
   };

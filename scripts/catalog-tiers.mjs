@@ -1,4 +1,4 @@
-import {watch,watchScene,tideScene} from './designer/watch.mjs';
+import {watch,watchScene,tideScene,surfScene} from './designer/watch.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -80,6 +80,9 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
     for(const part of ['HP 081/100','AMMO 11','PACK OIL']) assert.ok(earlier.includes(part),earlier);
     for(const part of ['HP 019/100','AMMO 08','PACK MAP']) assert.ok(later.includes(part),later);
     assert.doesNotMatch(later,/081|OIL/);
+    const surfFirst=draw(huds[7]),surfLast=draw(huds[8]);
+    for(const part of ['HP 081/100','AMMO 11','PACK OIL']) assert.ok(surfFirst.includes(part),surfFirst);
+    for(const part of ['HP 019/100','AMMO 08','PACK MAP']) assert.ok(surfLast.includes(part),surfLast);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -216,9 +219,16 @@ try {
     assert.deepEqual(v.hud.map(a=>a.confidence),[100,100,100]);
   }
   assert.notEqual(moving.one.indices[154*320],moving.two.indices[154*320]);
-  const watchFrames=[live.one,live.two,moving.one,moving.two];
+  const surf=installDemo('surf',watch('joined'),surfScene);
+  const joined=await play(catalog,surf.app,readings());
+  for(const v of [joined.oneView,joined.twoView]) {
+    assert.equal(v.hud.length,3);
+    assert.ok(v.hud.every(a=>a.confidence>=95));
+    assert.ok(v.hud.some(a=>a.confidence<100));
+  }
+  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two];
   const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40),hudCells(live.oneView,80),hudCells(live.twoView,40),
-    hudCells(moving.oneView,80),hudCells(moving.twoView,40)];
+    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],

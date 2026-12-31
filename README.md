@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D23** — [Touching glyphs and shared ink colors](docs/joined.md). Try `npm run designer -- --joined` for Surf Watch.
+
 **D22** — [Variable-width and multicolor HUDs](docs/proportional.md). Try `npm run designer -- --adaptive` for text over moving scenery.
 
 **D21** — [Bitmap fonts and graphical HUD OCR](docs/ocr.md). Try `npm run designer -- --ocr` for a changing VGA display with offline recognition.

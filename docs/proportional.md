@@ -51,3 +51,5 @@ checks decoded ANSI 16, ANSI 256, truecolor and Kitty output at 40 and 80
 columns in memory. The [browser checks](designer.md#d18-verification) cover
 training, export and offline restart. These checks use the included demo
 and do not qualify third-party games or physical terminals.
+
+For touching letters or sparse scenery in the text colors, enable [D23 joined reading](joined.md).

@@ -189,6 +189,7 @@ function loadFrame(next) {
   if (!profile) {
     if(m.enhancement?.scenes.some(s=>s.hud?.some(a=>a.adaptive))) {
       $('proportional').checked=true;
+      $('joined').checked=m.enhancement.scenes.some(s=>s.hud?.some(a=>a.adaptive?.joined));
       setMode();
     }
     const v=m.version.split('.').map(Number);v[2]++;
@@ -287,7 +288,7 @@ async function bitmap(train) {
   if(train && !sample) throw Error('Enter or review the exact characters in the selected row.');
   const font=trained??{w:6,h:7,scale:Number($('scale').value),ink:Number($('ink').value),paper:Number($('paper').value)};
   const proportional=$('proportional').checked;
-  const adaptive={inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
+  const adaptive={...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
     threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,
     glyphs:trained?.glyphs};
   const {rule,value,confidence}=await post(proportional?'adaptive':'bitmap',

@@ -1,5 +1,5 @@
 import {bindProportional,inferInks} from './designer/proportional.mjs';
-import {watch,watchScene,tideScene} from './designer/watch.mjs';
+import {watch,watchScene,tideScene,surfScene} from './designer/watch.mjs';
 import {bindBitmap} from './designer/ocr.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -19,7 +19,7 @@ import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
 import {assistant} from './designer/assist.mjs';
 
-export async function launchDesigner({file,probe,hud,ocr,adaptive,taf18,model}={}) {
+export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
@@ -39,12 +39,13 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,taf18,model}={
     rmSync(root,{recursive:true,force:true,maxRetries:5});
   }
   try {
-    if (ocr || adaptive) {
+    if (ocr || adaptive || joined) {
+      if(joined) adaptive='joined';
       writeFileSync(join(root,'WATCH.COM'),watch(adaptive));
       bytes=packDosPackage({directory:root,files:['WATCH.COM'],manifest:{
-        schema:1,id:adaptive?'lab.tide':'lab.watch',title:adaptive?'Tide Watch':'Coast Watch',description:'Read changing bitmap instruments.',
+        schema:1,id:joined?'lab.surf':adaptive?'lab.tide':'lab.watch',title:joined?'Surf Watch':adaptive?'Tide Watch':'Coast Watch',description:'Read changing bitmap instruments.',
         author:'TAF-DOS',version:'1.0.0',entry:'WATCH.COM',display:'vga',storage:'scratch',
-        enhancement:{version:1,scenes:[adaptive?tideScene:watchScene]}}});
+        enhancement:{version:1,scenes:[joined?surfScene:adaptive?tideScene:watchScene]}}});
     } else if (probe) {
       writeFileSync(join(root,'VIDEO.COM'),beacon(hud));
       bytes=packDosPackage({directory:root,files:['VIDEO.COM'],manifest:{
@@ -157,7 +158,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,taf18,model}={
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},adaptive:{type:'boolean'},
+  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
     taf18:{type:'string'},model:{type:'string'}}});
   const studio=await launchDesigner(values);
   console.log('Open this private address locally. Ctrl+C closes the designer.\n'+studio.url);
