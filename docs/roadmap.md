@@ -14,6 +14,7 @@
 | D18 | [Profile designer](designer.md), four previews and optional A9 assistance | Experimental |
 | D19 | [Multi-screen profile generator](generate.md) with capture replay and review | Experimental |
 | D20 | [Semantic recognition and native HUD rows](hud.md) | Experimental |
+| D21 | [Bitmap fonts and graphical OCR](ocr.md) | Experimental |
 
 ## D16 goals
 

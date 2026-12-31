@@ -1,3 +1,4 @@
+import {watch,watchScene} from './designer/watch.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -24,7 +25,7 @@ import {videoProbe} from '../test/video.js';
 import {seedDemo} from './catalog-demo.mjs';
 import {verifyKitty} from './verify-kitty.mjs';
 
-function present(name,caps,{image,report,game,reader,zoom,imageView,generated,huds,landscape}) {
+function present(name,caps,{image,report,game,reader,zoom,imageView,generated,huds,landscape,watchFrames}) {
   const wire=new MemoryTransport({caps,cols:100,rows:29});
   const session=new TerminalSession(wire);
   const display=adaptiveDisplay(session,{request:'auto'});
@@ -48,11 +49,13 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
   }
   try {
     if (caps.kittyGraphics) {
+      for(const f of watchFrames) pixels+=verifyKitty(wire,display,f);
       pixels+=verifyKitty(wire,display,landscape);
       pixels+=verifyKitty(wire,display,image);
       pixels+=verifyKitty(wire,display,zoom);
       pixels+=verifyKitty(wire,display,report);
     } else {
+      for(const f of watchFrames) assert.match(draw(f),/[▀▄█▌▐]/);
       assert.match(draw(landscape),/[▀▄█▌▐]/);
       assert.match(draw(image),/[▀▄█▌▐]/);
       assert.match(draw(name==='ANSI16'?contrastFrame(zoom,imageView):zoom),/[▀▄█▌▐]/);
@@ -69,6 +72,10 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
     assert.match(low,/AMMO 9/);
     assert.doesNotMatch(low,/85\/100/);
     assert.match(draw(huds[2]),/LEVEL 75%/);
+    const first=draw(huds[3]),second=draw(huds[4]);
+    for(const part of ['HP 085/100','AMMO 12','PACK ROPE']) assert.ok(first.includes(part),first);
+    for(const part of ['HP 020/100','AMMO 09','PACK LAMP']) assert.ok(second.includes(part),second);
+    assert.doesNotMatch(second,/085|ROPE/);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -191,12 +198,21 @@ try {
   const {vga}=await play(catalog,light.app,shot());
   picture.hud=recognize(vga);
   const {vgaView, vga:landscape}=await play(catalog,light.upgrade({version:1,scenes:[picture]}),shot());
-  const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40)];
+  const coast=installDemo('watch',watch(),watchScene);
+  const readings=()=>[[f=>f.indices?.[175*320+1]===12 && f.indices[175*320]===204,'enter','one'],
+    [f=>f.indices?.[175*320+1]===9 && f.indices[175*320]===204,'enter','two']];
+  const raw=await play(catalog,coast.app,readings());
+  const ocr=generate([raw.one,raw.two]).profile;
+  assert.equal(ocr.scenes.length,1);
+  assert.equal(ocr.scenes[0].hud.filter(r=>r.font).length,3);
+  const live=await play(catalog,coast.upgrade(ocr),readings());
+  const watchFrames=[live.one,live.two];
+  const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40),hudCells(live.oneView,80),hudCells(live.twoView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],
     ['Kitty',makeCaps('modern',{kittyGraphics:true,cellWidth:8,cellHeight:16})]
-  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView,generated,huds,landscape});
+  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView,generated,huds,landscape,watchFrames});
   catalog.rollback(caller.manifest.id,catalog.planRollback(caller.manifest.id).reviewId);
   const [restored]=catalog.list(caller.manifest.id);
   assert.equal(restored.sha256,caller.sha256);

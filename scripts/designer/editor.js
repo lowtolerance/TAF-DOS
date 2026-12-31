@@ -72,6 +72,7 @@ function mark() {
   resetAI();
   const c=$('source'),ctx=c.getContext('2d');
   ctx.drawImage(base,0,0);
+  $('sampleText').value='';
   const {x,y,w,h}=pick(),sx=c.width/frame.width,sy=c.height/frame.height;
   ctx.strokeStyle='#67ffdc';ctx.lineWidth=2;
   ctx.fillStyle='#67ffdc33';ctx.fillRect(x*sx,y*sy,w*sx,h*sy);
@@ -175,6 +176,8 @@ function loadFrame(next) {
   const {manifest:m,width,height,mode}=frame;
   $('app').textContent=m.title+' · '+m.version;
   $('size').textContent=width+' × '+height+' / '+mode;
+  $('bitmap').hidden=mode!=='graphics';
+  $('ocrAI').hidden=!next.ai;
   $('roleAI').hidden=$('inspect').hidden=!next.ai;
   for(const id of ['focus','meter','rgb','contrast']) $(id).hidden=mode==='text';
   $('lines').hidden=mode!=='text';
@@ -252,11 +255,39 @@ on('map',()=>{
   if(next.length>=8) throw Error('Eight fields maximum.');
   edit(s=>{s.hud=[...next,rule];});
 });
+let trained;
+function resetFont() {
+  trained=null;
+  $('fontInfo').textContent='Built-in alphabet';
+}
+for (const id of ['ink','paper','scale']) on(id,resetFont,'change');
+on('forget',resetFont);
+async function bitmap(train) {
+  sameMode();
+  const id=selection,box=pick(),sample=train?$('sampleText').value:'';
+  if(train && !sample) throw Error('Enter or review the exact characters in the selected row.');
+  const font=trained??{w:6,h:7,scale:Number($('scale').value),ink:Number($('ink').value),paper:Number($('paper').value)};
+  const {rule,value}=await post('bitmap',{box,role:$('role').value,font,sample});
+  if(id!==selection) return;
+  if(train) {
+    trained=rule.font;
+    $('fontInfo').textContent='Learned '+Object.keys(trained.glyphs).length+' glyphs · '+trained.w+' × '+trained.h;
+    $('sampleText').value='';
+    return;
+  }
+  const next=(scene().hud??[]).filter(a=>a.x!==box.x||a.y!==box.y);
+  if(next.length>=8) throw Error('Eight fields maximum.');
+  edit(s=>{s.hud=[...next,rule];});
+  $('fontInfo').textContent='Bound '+rule.role+' · '+value;
+}
+on('train',()=>bitmap(true));
+on('bindFont',()=>bitmap(false));
+on('ocrAI',()=>inspect(false,true));
 on('roleAI',()=>inspect(true));
 on('inspect',()=>inspect(false));
-async function inspect(role){
+async function inspect(role,transcribe=false){
   resetAI();
-  const id=selection,b=pick(),review=await post('inspect',{box:b,role});
+  const id=selection,b=pick(),review=await post('inspect',{box:b,role,transcribe});
   if (id!==selection) return;
   requestId=review.id;$('ai').hidden=false;
   $('request').textContent=review.model+' · '+JSON.stringify(review.request,null,2);
@@ -272,12 +303,13 @@ on('confirm',async()=>{
   const r=await post('suggest',{id:requestId});
   if(id!==selection) return;
   proposal=r;
-  $('apply').textContent=r.role?'Select suggested role':'Use description';
+  $('apply').textContent=r.transcribe?'Copy sample for review':r.role?'Select suggested role':'Use description';
   $('answer').textContent=r.answer+' ('+r.refs.join(', ')+')';
   $('apply').hidden=false;
 });
 on('apply',()=>{
-  if(proposal.role){$('role').value=proposal.answer;resetAI();status('Check the selection and choose Bind selection.');}
+  if(proposal.transcribe){$('sampleText').value=proposal.answer;resetAI();status('Verify every character before learning.');}
+  else if(proposal.role){$('role').value=proposal.answer;resetAI();status('Check the selection and choose Bind selection.');}
   else edit(s=>{s.description=proposal.answer;});
 });
 

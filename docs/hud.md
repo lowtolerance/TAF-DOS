@@ -1,5 +1,7 @@
 # D20 · Semantic recognition and native HUDs
 
+For values drawn directly into indexed graphics, see [bitmap OCR and font training](ocr.md).
+
 A profile tells the host where to read live values. The host draws them
 as native terminal cells below the DOS display. The [designer](designer.md)
 can infer bindings from one capture or a [screen study](generate.md).

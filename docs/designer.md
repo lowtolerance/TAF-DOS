@@ -1,5 +1,7 @@
 # D18 · Profile designer
 
+For counters drawn as pixels, see [D21 bitmap font recognition](ocr.md).
+
 See [D20 HUDs](hud.md) for role detection, manual binding, the examples and optional role suggestions.
 
 Use [Screen Study](generate.md) to generate a draft from multiple captured screens.

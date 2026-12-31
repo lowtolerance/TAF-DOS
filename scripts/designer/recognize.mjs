@@ -1,3 +1,4 @@
+import {detectBitmap} from './ocr.mjs';
 // Designer only. Prefer labeled DOS values and bounded, uniform bars.
 // Unlabeled bars stay generic until the author assigns a role.
 import {validateHud} from '../../src/hud.js';
@@ -66,6 +67,6 @@ function indexedBindings(f) {
 }
 
 export function recognize(f) {
-  const rules=f.mode==='text'?textBindings(f):indexedBindings(f);
+  const rules=f.mode==='text'?textBindings(f):[...detectBitmap(f),...indexedBindings(f)].slice(0,8);
   return rules.length?validateHud(rules,f.mode,f.width,f.height):[];
 }

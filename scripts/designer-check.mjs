@@ -130,10 +130,48 @@ try {
     await p.waitForFunction(()=>[...document.querySelectorAll('figure canvas:nth-of-type(2)')].every(c=>c.hidden));
     console.log('D20 six roles, four native strips, offline export/relaunch, new readings and original passed');
   });
+  const ocrFile=join(directory,'ocr.tafdos');
+  await check({ocr:true,taf18},async p=>{
+    await p.click('#recognize');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 085/100'));
+    await p.click('#bitmap summary');
+    for(const [id,val] of Object.entries({x:40,y:157,w:84,h:14})) {
+      await p.fill('#'+id,String(val));
+      await p.locator('#'+id).blur();
+    }
+    await p.click('#ocrAI');
+    await p.waitForSelector('#request:visible');
+    assert.match(await p.textContent('#request'),/Transcribe/);
+    assert.equal(await p.isVisible('#confirm'),false);
+    await p.fill('#sampleText','085/100');
+    await p.click('#train');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Learned 5'));
+    await p.click('#bindFont');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Bound health'));
+    await p.click('#undo');
+    await p.waitForFunction(()=>!document.querySelector('#pack').disabled);
+    const download=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await download).saveAs(ocrFile);
+    const rules=inspectDosPackage(readFileSync(ocrFile)).manifest.enhancement.scenes[0].hud;
+    assert.equal(rules.filter(a=>a.font).length,3);
+  });
+  await check({file:ocrFile},async p=>{
+    assert.equal(await p.isVisible('#ocrAI'),false);
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 020/100'));
+    assert.match(await p.textContent('#guide'),/PACK LAMP/);
+    assert.equal(await p.locator('figure canvas:nth-of-type(2):visible').count(),4);
+    console.log('D21 bitmap detection, labeled font training, export, fresh offline launch and HUD updates passed');
+  });
   let called=0;
   const ai=await assistant(taf18,null,async function*(messages,{image}) {
     called++;
     assert.ok(image.length>20);
+    if(messages.at(-1).content.includes('Transcribe')) {
+      yield JSON.stringify({answer:'085/100',refs:['IMG']});
+      return;
+    }
     const role=messages.at(-1).content.includes('UI role');
     yield JSON.stringify({answer:role?(called===2?'health':'press enter'):'A beacon',refs:['IMG']});
   });
@@ -150,6 +188,11 @@ try {
     assert.equal((await ai.suggest(valid.id)).answer,'health');
     const invalid=ai.inspect(image,box,true);
     await assert.rejects(ai.suggest(invalid.id),/role/);
+    const crop=ai.inspect(image,box,false,true);
+    const reviewed=await ai.suggest(crop.id);
+    assert.equal(reviewed.answer,'085/100');
+    assert.equal(reviewed.transcribe,true);
+    await assert.rejects(ai.suggest(crop.id));
   } finally {ai.close();}
   console.log('TAF 1.8 synthetic provider, single-use consent and stale review rejection passed',process.platform);
 } finally {

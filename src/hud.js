@@ -1,3 +1,4 @@
+import {fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
 // D20 runtime. All coordinates and role assignments come from the reviewed
 // package. No inference, provider, host callbacks or cross-frame state.
 export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu']);
@@ -9,10 +10,17 @@ export function validateHud(items,mode,width,height) {
   const text=mode==='text';
   return Array.from(items,item=>{
     check(item && Object.getPrototypeOf(item)===Object.prototype && Object.keys(item).every(k=>
-      ['role','x','y','length',...(text?['prefix']:['fill','empty'])].includes(k)));
+      ['role','x','y','length',...(text?['prefix']:item.font?['font','prefix']:['fill','empty'])].includes(k)));
     const {role,x,y,length,prefix,fill,empty}=item;
     check(roles.includes(role) && [x,y,length].every(Number.isInteger) &&
       x>=0 && y>=0 && y<height && length>0 && x+length<=width);
+    if(!text && item.font) {
+      const font=fontSpec(item.font);
+      check(length<=40 && x+length*font.w*font.scale<=width && y+font.h*font.scale<=height);
+      if(prefix!==undefined) check(typeof prefix==='string' && /^[ -~]{1,12}$/.test(prefix) &&
+        x>=prefix.length*font.w*font.scale);
+      return {role,x,y,length,font,...(prefix!==undefined?{prefix}:{})};
+    }
     if(text) {
       if(prefix!==undefined) check(typeof prefix==='string' && /^[ -~]{1,32}$/.test(prefix) && prefix.length<=x);
       return {role,x,y,length,...(prefix!==undefined?{prefix}:{})};
@@ -25,9 +33,9 @@ export function validateHud(items,mode,width,height) {
 
 export function readHud(rules,frame,read) {
   const result=[];
-  for(const {role,x,y,length,prefix,fill,empty} of rules) {
+  for(const {role,x,y,length,prefix,fill,empty,font} of rules) {
     let value,ratio;
-    if(frame.mode==='graphics') {
+    if(frame.mode==='graphics' && !font) {
       const offset=y*frame.width+x;
       let i=0;
       while(i<length && frame.indices[offset+i]===fill) i++;
@@ -37,12 +45,18 @@ export function readHud(rules,frame,read) {
       ratio=filled/length;
       value=Math.round(ratio*100)+'%';
     } else {
-      if(prefix && read(x-prefix.length,y,prefix.length)!==prefix) continue;
-      value=read(x,y,length).trim();
+      if(font && prefix) {
+        const pitch=font.w*font.scale;
+        if(readBitmap(frame,{font,x:x-pitch*prefix.length,y,length:prefix.length})!==prefix) continue;
+        // A new glyph after the captured field could turn 9 into 10. Never
+        // show a truncated number when the next cell is also a digit.
+        if(!endsAtGap(frame,{x,y,length,font})) continue;
+      } else if(prefix && read(x-prefix.length,y,prefix.length)!==prefix) continue;
+      value=(font?readBitmap(frame,{x,y,length,font}):read(x,y,length))?.trim();
       if(!value) continue;
       if(numeric(role)) {
         const m=/^(\d{1,9})(?:\s*\/\s*(\d{1,9})|(%))?(?=\s|$|[|║│])/.exec(value);
-        if (!m || (m[2] && !Number(m[2]))) continue;
+        if (!m || (font && m[0]!==value) || (m[2] && !Number(m[2]))) continue;
         value=m[0].replaceAll(' ','');
         if(m[2]||m[3]) ratio=Math.min(1,Number(m[1])/Number(m[2]||100));
       }
