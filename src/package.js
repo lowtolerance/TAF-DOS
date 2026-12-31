@@ -1,3 +1,4 @@
+import {validateEnhancement} from './enhancement.js';
 // D13 data-only package. The SHA-256 trailer catches corruption. A trusted
 // digest of the complete archive must come from outside the package.
 import {createHash} from 'node:crypto';
@@ -27,7 +28,7 @@ function label(value,limit) {
   return value;
 }
 
-const keys=['schema','id','version','title','description','author','entry','display','storage','grants','xms','fossil'];
+const keys=['schema','id','version','title','description','author','entry','display','storage','grants','xms','fossil','enhancement'];
 export function validateManifest(value) {
   check(value && Object.getPrototypeOf(value)===Object.prototype &&
     Object.keys(value).every(key=>keys.includes(key)) && keys.slice(0,9).every(key=>Object.hasOwn(value,key)),
@@ -48,8 +49,13 @@ export function validateManifest(value) {
   check(Array.isArray(grants) && grants.length<=32,'invalid grants');
   const requested=[...grants];
   createDosApi({grants:requested});
+  const extra={};
+  if (Object.hasOwn(value,"enhancement")) {
+    check(display==="vga","enhancement requires VGA");
+    extra.enhancement=validateEnhancement(value.enhancement);
+  }
   return {schema,id,version,title:label(title,48),description:label(description,240),author:label(author,64),
-    entry:executable,display,storage,grants:requested.sort(),xms,fossil};
+    entry:executable,display,storage,grants:requested.sort(),xms,fossil,...extra};
 }
 
 // Read only explicitly named files in a trusted, quiescent staging tree.

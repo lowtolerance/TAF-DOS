@@ -1,3 +1,5 @@
+import {readerCells} from './catalog-ui.mjs';
+import {contrastFrame,focusFrame} from '../src/enhancement.js';
 // Optional D13 integration check with the host's installed TAF package.
 // Exercise a reviewed package update, guest video, bitmap retirement and
 // text fallback, followed by a normal installed game on the same terminal.
@@ -17,7 +19,7 @@ import {videoProbe} from '../test/video.js';
 import {seedDemo} from './catalog-demo.mjs';
 import {verifyKitty} from './verify-kitty.mjs';
 
-function present(name,caps,{image,report,game}) {
+function present(name,caps,{image,report,game,reader,zoom,imageView}) {
   const wire=new MemoryTransport({caps,cols:100,rows:29});
   const session=new TerminalSession(wire);
   const display=adaptiveDisplay(session,{request:'auto'});
@@ -42,14 +44,22 @@ function present(name,caps,{image,report,game}) {
   try {
     if (caps.kittyGraphics) {
       pixels+=verifyKitty(wire,display,image);
+      pixels+=verifyKitty(wire,display,zoom);
       pixels+=verifyKitty(wire,display,report);
-    } else assert.match(draw(image),/[▀▄█▌▐]/);
+    } else {
+      assert.match(draw(image),/[▀▄█▌▐]/);
+      assert.match(draw(name==='ANSI16'?contrastFrame(zoom,imageView):zoom),/[▀▄█▌▐]/);
+    }
     // A full text repaint after deleting the Kitty image also checks that
     // the next app gets no stale pixels from the previous guest.
     const caller=draw(report);
     for (const part of ['╔══','CALLER REPORT','API 1.0','42 3 André','1800','driver=sys display=vga'])
       assert.ok(caller.includes(part),'Caller Report missing '+part);
+    const guided=draw(reader);
+    for (const part of ['Rescue log','SAFE IN PORT','[1] Play again','[q] Return to catalog'])
+      assert.ok(guided.includes(part),guided);
     const ending=draw(game);
+    assert.doesNotMatch(ending,/Rescue log/);
     for (const part of ['╔══','SIGNAL RUN','SAFE IN PORT','Rescue complete','Return to catalog'])
       assert.ok(ending.includes(part),'Signal Run missing '+part);
     assert.doesNotMatch(ending,/CALLER REPORT/);
@@ -59,12 +69,15 @@ function present(name,caps,{image,report,game}) {
 
 async function play(catalog,app,steps,api) {
   const captured={};
-  const guest=catalog.launch(app.manifest.id,{expected:app.sha256,warmBoot:true,api,onFrame:f=>{
+  const guest=catalog.launch(app.manifest.id,{expected:app.sha256,warmBoot:true,api,onFrame:(f,view)=>{
     if (!steps.length) return;
     const [ready,key,label]=steps[0];
     const match=typeof ready==='string' ? f.bytes && Buffer.from(f.bytes).includes(ready) : ready(f);
     if (!match) return;
-    if (label) captured[label]=f;
+    if (label) {
+      captured[label]=f;
+      captured[label+'View']=view;
+    }
     steps.shift();
     guest.key(key);
   }});
@@ -93,14 +106,18 @@ try {
   writeFileSync(join(directory,'SHOW.BAT'),'@echo off\r\nVIDEO.COM\r\nTAF.COM\r\nPAUSE\r\n');
   const grants=['identity','time','session'];
   const bytes=packDosPackage({directory,files:['VIDEO.COM','TAF.COM','SHOW.BAT'],
-    manifest:{...caller.manifest,version:'1.0.1',grants}});
+    manifest:{...caller.manifest,version:'1.0.1',grants,enhancement:{version:1,scenes:[{
+      mode:'graphics',width:320,height:200,title:'Video test',description:'Palette detail',
+      meters:[{label:"Red coverage",x:0,y:0,index:4,length:320}],colors:[{index:4,rgb:0xffff55}],
+      anchors:[{x:0,y:0,value:4},{x:319,y:199,value:1}],focus:{x:0,y:0,w:240,h:150}
+    }]}}});
   const review=catalog.plan(bytes);
   assert.equal(review.action,'update');
   assert.deepEqual(new Set(review.addedGrants),new Set(grants));
   const updated=catalog.install(bytes,review.reviewId);
   assert.throws(()=>catalog.launch(caller.manifest.id,{expected:caller.sha256}),/selection/);
 
-  const {image,report}=await play(catalog,updated,[
+  const {image,report,imageView,reportView}=await play(catalog,updated,[
     [f=>f.bytes?.[0]===88 && f.bytes[1]===27,'A'],
     [f=>f.indices?.[0]===4 && f.indices.at(-1)===1,'up','image'],
     [f=>f.font?.a[88*32]===165,'enter'],
@@ -110,15 +127,27 @@ try {
     if (op==='time') return {status:0,data:Buffer.from('1800')};
     return {status:2};
   }});
-  const {ending}=await play(catalog,game,[
-    ['A light in the fog','2'],['Alongside','1'],['SAFE IN PORT','q','ending']
+  const {ending,endingView,startView,middleView}=await play(catalog,game,[
+    ['A light in the fog','2','start'],['Alongside','1','middle'],['SAFE IN PORT','q','ending']
   ]);
+  assert.match(imageView.plain,/Red coverage [0-9]+%/);
+  assert.equal(reportView,null);
+  assert.match(startView.plain,/Keep south/);
+  assert.match(middleView.plain,/Throw your own line/);
+  assert.match(endingView.plain,/Two sailors/);
+  const reader=readerCells(endingView,40,14);
+  const zoom=focusFrame(image,imageView);
+  assert.deepEqual([zoom.width,zoom.height],[240,150]);
   assert.deepEqual([image.width,image.height],[320,200]);
   assert.equal(report.font?.a[88*32],165);
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],
     ['Kitty',makeCaps('modern',{kittyGraphics:true,cellWidth:8,cellHeight:16})]
-  ]) present(name,caps,{image,report,game:ending});
+  ]) present(name,caps,{image,report,game:ending,reader,zoom,imageView});
+  catalog.rollback(caller.manifest.id,catalog.planRollback(caller.manifest.id).reviewId);
+  const [restored]=catalog.list(caller.manifest.id);
+  assert.equal(restored.sha256,caller.sha256);
+  assert.equal(restored.manifest.enhancement,undefined);
   console.log('PASS',process.platform,process.version);
 } finally {rmSync(directory,{recursive:true,force:true,maxRetries:4});}

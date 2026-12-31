@@ -1,3 +1,4 @@
+import {contrastFrame,focusFrame} from '../src/enhancement.js';
 // Local ANSI 16 browser. Only the host emits terminal commands. Guest pixels,
 // CP437 bytes and catalog text are always rendered through bounded cells.
 import {emitKeypressEvents} from 'node:readline';
@@ -135,6 +136,19 @@ export function wireUpdate({data,cols,rows,cursor},previous) {
   return updates || cursor!==previous?.cursor ? '\x1b[?25l'+updates+'\x1b[0m'+cursor : '';
 }
 
+export function readerPage(view,cols,rows,scroll=0) {
+  const screen=page(cols,rows);
+  const lines=[...view.lines,...view.actions.map(a=>'['+a.key+'] '+a.label)];
+  const body=[view.title,view.description,...lines].flatMap((line,i)=>
+    wrap(line,Math.max(1,cols-2)).map(part=>[part,i===0?11:i===1?14:i<2+view.lines.length?15:10]));
+  const room=Math.max(1,rows-2), start=Math.min(scroll,Math.max(0,body.length-room));
+  screen.bar(0,' TAF-DOS / Reader',15,4);
+  body.slice(start,start+room).forEach(([part,c],i)=>screen.put(1,i+1,part,c));
+  screen.bar(rows-1,' F9 Original   PgUp/Dn   '+(start+1)+'/'+body.length,15,4);
+  screen.start=start;
+  return screen;
+}
+
 function guestView(frame,cols,rows,pan) {
   // Show the cursor by default. On terminals smaller than a DOS text
   // screen, allow manual panning until the next guest key.
@@ -177,7 +191,8 @@ function info(item) {
   const m=item.manifest;
   return [m.title+'   v'+m.version,'By '+m.author,m.description,m.id,
     'Profile   '+hints(m),access(m),'Program   '+m.entry,
-    item.files.length+(item.files.length===1?' file':' files')+' / '+item.size+' bytes','SHA-256   '+item.sha256];
+    item.files.length+(item.files.length===1?' file':' files')+' / '+item.size+' bytes','SHA-256   '+item.sha256,
+    ...(m.enhancement?['F9 Reader / F10 Focus where available']:[])];
 }
 
 function catalogView(state,cols,rows) {
@@ -224,7 +239,7 @@ function catalogView(state,cols,rows) {
       ...wrap(m.description,width).map(line=>[line,15])];
     lines.slice(0,available).forEach(([s,c],i)=>put(split+2,top+i,clip(clean(s),width),c));
   }
-  put(1,rows-2,clip(notice || (item?(selected+1)+'/'+items.length+'  '+item.manifest.id+'  v'+m.version:''),cols-2),14);
+  put(1,rows-2,clip(notice || (item?(selected+1)+'/'+items.length+'  '+item.manifest.id+'  v'+m.version+(m.enhancement?'  F9 Reader':'' ) :''),cols-2),14);
   bar(rows-1,editing?' Enter Keep search   Esc Clear':' ↑↓ Pick  Enter Details  / Find  Q Quit',15,4);
   return view;
 }
@@ -246,20 +261,24 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
   filter();
   const {promise:closed,resolve:finish}=Promise.withResolvers();
   const signals=['SIGHUP','SIGTERM','SIGINT'];
-  let guest,latest,previous,closing=false;
+  let guest,latest,previous,closing=false,view,reader=false,focus=false,scroll=0;
   const wasRaw=input.isRaw;
   function stop() { closing=true;guest?.kill();finish(); }
   function draw() {
     if (closing || output.destroyed || output.writableNeedDrain) return;
     const cols=Math.max(1,Math.min(output.columns||80,160));
     const rows=Math.max(1,Math.min(output.rows||25,60));
-    const frame=guest && latest ? guestView(latest,cols,rows,pan) : catalogView(state,cols,rows);
+    const frame=!guest || !latest ? catalogView(state,cols,rows) :
+      reader && view ? readerPage(view,cols,rows,scroll) :
+      guestView(focus ? contrastFrame(focusFrame(latest,view),view) : latest,cols,rows,pan);
+    if (frame.start!==undefined) scroll=frame.start;
     const updates=wireUpdate(frame,previous);
     if (updates) output.write(updates);
     previous=frame;
   }
   function reset(notice) {
-    guest=latest=null;
+    guest=latest=view=null;
+    reader=focus=false;scroll=0;
     pan.manual=false;
     state.notice=notice;
     try {all=catalog.list();} catch {all=[];state.notice='Catalog unavailable';}
@@ -274,7 +293,12 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     state.notice='Starting FreeDOS...  F12 stops the guest';
     draw();
     try {
-      guest=catalog.launch(item.manifest.id,{expected:item.sha256,onFrame:f=>{latest=f;draw();}});
+      guest=catalog.launch(item.manifest.id,{expected:item.sha256,onFrame:(f,next)=>{
+        if (view?.title!==next?.title) scroll=0;
+        view=next;
+        latest=f;
+        draw();
+      }});
     } catch {
       reset('Launch blocked. Check the package.');
       return;
@@ -287,6 +311,12 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     if (closing) return;
     if (k.ctrl && k.name==='c') return stop();
     if (guest) {
+      if (view && k.name==='f9') {reader=!reader;focus=false;scroll=0;return draw();}
+      if ((view?.focus || view?.colors.length) && k.name==='f10') {focus=!focus;reader=false;return draw();}
+      if (view && reader && ['pageup','pagedown'].includes(k.name)) {
+        scroll=Math.max(0,scroll+(k.name==='pageup'?-1:1)*Math.max(1,(output.rows||25)-3));
+        return draw();
+      }
       if (k.name==='f12' || k.sequence==='\x1d') return guest.kill();
       if (k.meta && latest?.mode==='text' && ['up','down','left','right'].includes(k.name) &&
           (latest.width>output.columns || latest.height>output.rows)) {
@@ -347,3 +377,17 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
 }
 
 export {guestView,wire};
+
+// Convert the ANSI-first reader into native cells for an adaptive TAF host.
+// Always present this as text, even when a bitmap transport is available.
+export function readerCells(view,cols,rows,scroll=0) {
+  const {data}=readerPage(view,cols,rows,scroll);
+  const n=cols*rows, bytes=Buffer.alloc(n),fg=new Uint32Array(n),bg=new Uint32Array(n);
+  for (let i=0;i<n;i++) {
+    bytes[i]=data[2*i];
+    fg[i]=palette[data[2*i+1]&15];
+    bg[i]=palette[data[2*i+1]>>4];
+  }
+  return {mode:'text',width:cols,height:rows,bytes,fg,bg,flags:Buffer.alloc(n),
+    cursor:{visible:false,row:0,col:0}};
+}

@@ -120,6 +120,16 @@ export function demoPackages() {
     const id='harbor.'+name;
     const manifest={schema:1,id,title,description,entry,author:'Harbor Radio',
       version:'1.0.0',display:'vga',storage:'scratch',grants:[]};
+    if (name==='run' || name==='ledger') {
+      const pages=name==='run'?run:ledger;
+      manifest.enhancement={version:1,scenes:pages.map(([heading,lines,choices])=>({
+        mode:'text',width:80,height:25,
+        anchors:[{x:2,y:0,value:title.toUpperCase()},{x:6,y:13,value:heading}],
+        title:heading,description:name==='run'?'Signal Run / Rescue log':'Night Ledger / Harbor guide',
+        lines:lines.map((_,i)=>({x:6,y:15+i,length:69})),
+        actions:[...choices.map(([label],i)=>({key:String(i+1),label})),{key:'q',label:'Return to catalog'}]
+      }))};
+    }
     for (const [file,bytes] of Object.entries(files))
       writeFileSync(join(directory,file),bytes,{flag:'wx'});
     return {id,bytes:packDosPackage({directory,manifest,files:Object.keys(files)})};

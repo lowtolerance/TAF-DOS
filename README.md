@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D17** — [Application enhancement profiles](docs/enhancement.md) add a keyboard reader, contextual choices, indexed graphics focus and ANSI 16 contrast controls. Try F9 in Signal Run or Night Ledger with `npm run demo:catalog`.
+
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
 **D16 study** — Run `npm run win31 -- probe` after setup to exercise extended memory, protected mode, VGA and PS/2 input in FreeDOS. The [Windows 3.1 study](docs/windows-31.md) has a private setup and launch path. Testing an actual Windows 3.1 installation still requires licensed media.

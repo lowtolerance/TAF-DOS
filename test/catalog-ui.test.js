@@ -259,3 +259,31 @@ test('the next drain compares the latest guest frame with the last accepted upda
   ui.output.emit('drain');
   assert.equal(ui.read(),'');
 });
+
+test('D17 F9 keeps the guest interactive and restores the source on a scene change',t=>{
+  const job=Promise.withResolvers(),keys=[];
+  let paint;
+  const ui=terminal(t,{list:()=>[app('one')],launch(id,{onFrame}){
+    paint=onFrame;
+    return {key:k=>keys.push(k),kill:()=>job.resolve(null),done:job.promise};
+  }},40,14);
+  ui.input.write('\r\r');
+  const frame={mode:'text',width:80,height:25,bytes:Buffer.alloc(2000,32),
+    cursor:{row:0,col:0,visible:false},flags:Buffer.alloc(2000),
+    fg:Array(2000).fill(0xffffff),bg:Array(2000).fill(0)};
+  frame.bytes.write('Original DOS');
+  const view={title:'Harbor',description:'New route',actions:[{key:'2',label:'Go south'}],
+    lines:[],colors:[]};
+  paint(frame,view);
+  ui.read();
+  ui.key('f9');
+  assert.match(ui.read(),/Go south/);
+  ui.key('2','2');
+  assert.deepEqual(keys,['2']);
+  paint(frame,null);
+  assert.match(ui.read(),/Original DOS/);
+  paint(frame,view);
+  ui.read();
+  ui.key('f9');
+  assert.match(ui.read(),/Original DOS/);
+});

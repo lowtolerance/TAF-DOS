@@ -176,3 +176,7 @@ records carry path, size and SHA-256. A final 32-byte SHA-256 covers all
 preceding bytes. The digest used by the catalog covers the complete file,
 including that trailer. The public helpers `packDosPackage` and
 `inspectDosPackage` produce and inspect this format.
+
+## D17 display profiles
+
+VGA packages can include an optional [enhancement profile](enhancement.md) in the manifest. Review its screen matches, extracted lines and key labels with each release.
