@@ -4,10 +4,10 @@ The standalone project was tested independently on December 30, 2026. Both insta
 
 | Standalone suite | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Linux x64, Node 24.24.0 | 187 | 0 | 0 |
-| Windows x64, Node 26.15.1 | 185 | 0 | 2 |
+| Linux x64, Node 24.24.0 | 195 | 0 | 0 |
+| Windows x64, Node 26.15.1 | 191 | 0 | 4 |
 
-The two Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
+The four Windows skips require Linux x86 binutils. Linux rebuilt and compared the assembly probes. Both systems executed the generated guest programs. Setup used prebuilt, hash-verified media. The upstream cross-build itself was not repeated in this run.
 
 ## Repeat the checks
 
@@ -18,6 +18,7 @@ node scripts/preboot.js
 node scripts/preboot.js --video
 node --test --test-concurrency=2 test/*.test.js
 npm run compat
+npm run multiplayer -- --seconds 300
 ```
 
 On Linux with GNU binutils also run the following.
@@ -33,6 +34,8 @@ node scripts/desktop-files-build.mjs --check
 node scripts/ipx-build.mjs --check
 node scripts/ipx-probe-build.mjs --check
 node scripts/network-serial-build.mjs --check
+node scripts/relay-d15-build.mjs --check
+node scripts/shared-world-build.mjs --check
 ```
 
 | Area | What the tests demonstrate |
@@ -48,6 +51,7 @@ node scripts/network-serial-build.mjs --check
 | D13 · [Package catalog](catalog.md) | Deterministic archives, tamper rejection, stale reviews, pinned versions, grant checks, update and rollback, isolated saves, narrow layouts and actual launches of all three demo apps |
 | D13.1 · [Compatibility](video.md) | Idle polling, guest wakeup, shared-drive temporary files and checkpoint profile checks |
 | D14 · [Performance](performance.md) | Catalog warm and cold starts, FAT layout checks, sparse ANSI updates and byte-exact frame reconstruction |
+| D15 · [Multiplayer](multiplayer.md) | Shared score, competing locks and writes, backup, forced disconnect, reconnect, simultaneous IPX rooms and cancellation |
 
 Separate upgrade checks on both hosts resumed a D13 VGA checkpoint twice in fresh guests. A Linux check sent a real FreeDOS mode 13h screen through the Nightline IDX1 adapter with simulated SSH and Telnet transports. All 64,000 indices and 768 palette bytes matched. Synthetic checks covered graphics withdrawal and retiring the old bitmap.
 
@@ -62,4 +66,4 @@ On both systems the catalog test installed a Caller Report update with a custom 
 
 The D12 tests ran FreeDOS guests on Windows and Linux hosts. The assembly examples ran inside FreeDOS. The C, Pascal and BASIC bindings were checked for API constant parity. Their native DOS compilers were unavailable.
 
-A separate host adapter moved one running desktop from ANSI 16 through ANSI 256, truecolor and Kitty using in-memory terminal transports. The local ANSI demo was exercised on a Linux pseudo-terminal through resize, guide launch, suspend, resume, save, reopen and forced stop. The browser controls were exercised on loopback using desktop and emulated touch input. Those host tests are maintained separately. Physical devices, subjective visual and audio quality, wide-area performance and endurance are outside these results.
+A separate host adapter moved one running desktop from ANSI 16 through ANSI 256, truecolor and Kitty using in-memory terminal transports. The local ANSI demo was exercised on a Linux pseudo-terminal through resize, guide launch, suspend, resume, save, reopen and forced stop. The browser controls were exercised on loopback using desktop and emulated touch input. Those host tests are maintained separately. Physical devices, subjective visual and audio quality, wide-area performance and multi-hour endurance are outside these results.

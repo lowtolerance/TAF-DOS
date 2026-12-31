@@ -1,0 +1,2 @@
+// Generated from test/shared-world.S by scripts/shared-world-build.mjs
+export const sharedWorldProbe = Buffer.from('uuIBuEI9zSEPgsoAicO4UkS6+APuiODuuv0D+/TsqAF09rr4A+w8UQ+EnwA8VXRgPFJ0NixBPAEPh5oAMOSJxbgAXOhYAHIq6GsAPv6G8QHoVwC68QG5AgC0QM0hcneD+AJ1crRozSFybOhJAKHxAeufg/ghdV/oMAC67wG5AgC0QM0hc1CD+CF1S7hYWOuBuAFc6AgAcj64VU7pc/8xyTHSMfa/AgDNIcO4AEIxyTHSzSFyIcPo8f+0P7rxAbkCAM0hchGD+AJ1DMO0Ps0hcgW4AEzNIbr4A7BG7u64AUzNIUM6XFNDT1JFLkRBVAAhIQAA', 'base64');

@@ -2,7 +2,9 @@
 
 Run a trusted DOS application in a dedicated Node.js process. The guest boots FreeDOS on v86. A host can relay a conventional COM1 door or capture the guest's local screen through TAF-VGA. DOS applications can switch from text to graphics and back without changes to the executable.
 
-**New in D14** — Launch compatible catalog apps from a clean boot snapshot, update changed ANSI 16 cells and transfer indexed frames more efficiently. Run [the local compatibility check](docs/performance.md) to measure startup, idle CPU, keyboard response and output on your host.
+**New in D15** — Run `npm run multiplayer` after setup to test [shared saves and Beacon Relay](docs/multiplayer.md). Two isolated IPX rooms use the same addresses. Every FreeDOS player has to show each completed lap in ANSI 16. The test creates its own temporary worlds.
+
+**D14** — Launch compatible catalog apps from a clean boot snapshot, update changed ANSI 16 cells and transfer indexed frames more efficiently. Run [the local compatibility check](docs/performance.md) to measure startup, idle CPU, keyboard response and output on your host.
 
 **D13.1** — Integrates [PR #1](https://github.com/lowtolerance/TAF-DOS/pull/1) for [idle keyboard polling](docs/video.md) and temporary files on shared drives. Rebuild both preboots after updating. Matching D13 checkpoints can still resume.
 
