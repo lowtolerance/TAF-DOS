@@ -17,6 +17,7 @@
 | D21 | [Bitmap fonts and graphical OCR](ocr.md) | Experimental |
 | D22 | [Proportional fonts, color separation and confidence](proportional.md) | Experimental |
 | D23 | [Touching glyphs and shared ink colors](joined.md) | Experimental |
+| D24 | [Overlapping glyphs and dense tiled backgrounds](layers.md) | Experimental |
 
 ## D16 goals
 

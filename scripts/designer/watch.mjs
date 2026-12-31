@@ -16,9 +16,25 @@ export const tideScene={...watchScene,title:'Tide Watch',hud:[
 export const surfScene={...tideScene,title:'Surf Watch',hud:tideScene.hud.map(r=>({
   ...r,adaptive:{...r.adaptive,joined:true}
 }))};
+// A two-tone alphabet preserves the distinction between otherwise
+// indistinguishable strokes on top of another ink color.
+const letters=Object.fromEntries(Object.entries(builtIn).filter(([c])=>/[A-Z]/.test(c)).map(([c,bits])=>{
+  let mask='';
+  for(let i=0;i<5;i++) {
+    let col='';
+    for(let j=0;j<7;j++) col+=bits[j*6+i]==='0'?'0':j<3?'2':'1';
+    if(col!=='0000000') mask+=col;
+  }
+  return [c,mask];
+}));
+export const stormScene={...tideScene,title:'Storm Watch',hud:tideScene.hud.map(r=>({
+  ...r,x:r.x+1,adaptive:{...r.adaptive,overlap:1,...(r.role==='inventory'?{glyphs:letters}:{}),tile:[0,153,13,4]}
+}))};
 function tidePanel(pixels,second,joined) {
+  const storm=joined==='storm' || joined==='ambiguous';
   for(let y=1;y<23;y++) for(let x=0;x<320;x++)
-    pixels[y*320+x]=joined && (x+7*y+(second?13:0))%37===0 ? 230+(x%2) : 112+(x+3*y+(second?19:0))%42;
+    pixels[y*320+x]=storm ? [230,231,132,231,230,123,145][(x%13+3*(y%4)+(second?4:0))%7] :
+      joined && (x+7*y+(second?13:0))%37===0 ? 230+(x%2) : 112+(x+3*y+(second?19:0))%42;
   function draw(x,y,text,scale) {
     for (const ch of text) {
       const mask=builtIn[ch];
@@ -30,12 +46,13 @@ function tidePanel(pixels,second,joined) {
             pixels[(y+j*scale+a)*320+x+b]=j<3?231:230;
         x+=scale;
       }
-      if(!joined) x+=scale;
+      if(storm) x--;
+      else if(!joined) x+=scale;
     }
   }
   draw(2,5,'HP',2);draw(35,5,second?'019/100':'081/100',2);
   draw(136,5,'AMMO',2);draw(195,5,second?'08':'11',2);
-  draw(242,8,'PACK',1);draw(273,8,second?'MAP':'OIL',1);
+  draw(242,8,'PACK',1);draw(273,8,second?(joined==='storm'?'KEY':'MAP'):'OIL',1);
 }
 export function watch(adaptive=false) {
   const image=beacon().subarray(-64768, -48*320);
@@ -62,7 +79,7 @@ export function watch(adaptive=false) {
       for(let i=0;i<bits.length;i++) if(bits[i]==='1') pixels[(8+Math.floor(i/6))*320+x+i%6]=229;
       x+=6;
     }
-    if(adaptive) tidePanel(pixels,ammo==='09',adaptive==='joined');
+    if(adaptive) tidePanel(pixels,ammo==='09',adaptive===true?false:adaptive);
     pixels[23*320+1]=Number(ammo);
     return pixels;
   };

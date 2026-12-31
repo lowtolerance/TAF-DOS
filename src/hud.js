@@ -18,6 +18,11 @@ export function validateHud(items,mode,width,height) {
     if(!text && Object.hasOwn(item,'adaptive')) {
       const adaptive=proportionalSpec(item.adaptive);
       check(length<=640 && y+adaptive.h<=height);
+      if(adaptive.tile) {
+        const [u,v,w,h]=adaptive.tile;
+        check(u+w<=width && v+h<=height &&
+          (u+w<=x || x+length<=u || v+h<=y || y+adaptive.h<=v));
+      }
       return {role,x,y,length,adaptive};
     }
     if(!text && item.font) {

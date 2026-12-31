@@ -47,3 +47,5 @@ noise, missing strokes and both panels. With FreeDOS provisioned,
 `node scripts/catalog-tiers.mjs` exercises native HUDs at 80 and 40 columns
 and decoded ANSI 16, ANSI 256, truecolor and Kitty output in memory.
 The designer browser suite checks rebinding and the next screen.
+
+For overlapping strokes or a dense repeating background, see [D24](layers.md).

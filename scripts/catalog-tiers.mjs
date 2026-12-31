@@ -1,4 +1,4 @@
-import {watch,watchScene,tideScene,surfScene} from './designer/watch.mjs';
+import {watch,watchScene,tideScene,surfScene,stormScene} from './designer/watch.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -83,6 +83,9 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
     const surfFirst=draw(huds[7]),surfLast=draw(huds[8]);
     for(const part of ['HP 081/100','AMMO 11','PACK OIL']) assert.ok(surfFirst.includes(part),surfFirst);
     for(const part of ['HP 019/100','AMMO 08','PACK MAP']) assert.ok(surfLast.includes(part),surfLast);
+    const stormFirst=draw(huds[9]),stormLast=draw(huds[10]);
+    for(const part of ['HP 081/100','AMMO 11','PACK OIL']) assert.ok(stormFirst.includes(part),stormFirst);
+    for(const part of ['HP 019/100','AMMO 08','PACK KEY']) assert.ok(stormLast.includes(part),stormLast);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -226,9 +229,13 @@ try {
     assert.ok(v.hud.every(a=>a.confidence>=95));
     assert.ok(v.hud.some(a=>a.confidence<100));
   }
-  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two];
+  const storm=installDemo('storm',watch('storm'),stormScene);
+  const dense=await play(catalog,storm.app,readings());
+  for(const v of [dense.oneView,dense.twoView])
+    assert.deepEqual(v.hud.map(r=>r.confidence),[100,100,100]);
+  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two,dense.one,dense.two];
   const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40),hudCells(live.oneView,80),hudCells(live.twoView,40),
-    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40)];
+    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],

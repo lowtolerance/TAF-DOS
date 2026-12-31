@@ -189,7 +189,10 @@ function loadFrame(next) {
   if (!profile) {
     if(m.enhancement?.scenes.some(s=>s.hud?.some(a=>a.adaptive))) {
       $('proportional').checked=true;
-      $('joined').checked=m.enhancement.scenes.some(s=>s.hud?.some(a=>a.adaptive?.joined));
+      const initial=m.enhancement.scenes.flatMap(s=>s.hud??[]).find(a=>a.adaptive).adaptive;
+      $('joined').checked=!!initial.joined;
+      $('overlap').value=initial.overlap??0;
+      $('tile').value=initial.tile?.join(',')??'';
       setMode();
     }
     const v=m.version.split('.').map(Number);v[2]++;
@@ -288,7 +291,9 @@ async function bitmap(train) {
   if(train && !sample) throw Error('Enter or review the exact characters in the selected row.');
   const font=trained??{w:6,h:7,scale:Number($('scale').value),ink:Number($('ink').value),paper:Number($('paper').value)};
   const proportional=$('proportional').checked;
-  const adaptive={...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
+  const tile=$('tile').value.trim(),overlap=Number($('overlap').value);
+  const adaptive={...(tile?{tile:tile.split(',').map(s=>s.trim()?Number(s):null)}:{}),
+    ...(overlap?{overlap}:{}),...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
     threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,
     glyphs:trained?.glyphs};
   const {rule,value,confidence}=await post(proportional?'adaptive':'bitmap',

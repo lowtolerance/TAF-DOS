@@ -50,9 +50,12 @@ figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max
 <details id="bitmap"><summary>Bitmap OCR · train or bind a font</summary>
 <label><input type="checkbox" id="proportional"> Proportional · multicolor</label>
 <div id="adaptiveOptions" hidden>
-<small>Select a whole row with one or more clear columns between letters. Keep two captures with unchanged lettering and moving scenery to estimate ink colors.</small>
+<small>For ordinary proportional text, leave clear columns between letters. Keep two captures with unchanged lettering and moving scenery to estimate ink colors.</small>
 <div class="row"><label>Ink indices <input id="inks" value="230,231" size="14"></label><button id="infer">Estimate inks</button></div>
-<label><input id="joined" type="checkbox"> Touching glyphs / shared ink colors</label>
+<div class="row"><label>Overlap (px) <input id="overlap" type="number" min="0" max="4" value="0"></label>
+<label>Background tile (x,y,w,h) <input id="tile" size="15" placeholder="optional"></label></div>
+<small>Overlap or a tile enables exact matching. Start at the first glyph. Use a clean repeating patch, no word gap and leave touching mode off.</small>
+<label><input id="joined"  type="checkbox"> Touching glyphs / shared ink colors</label>
 <div class="row"><label>Minimum match % <input id="threshold" type="number" min="75" max="100" value="95"></label>
 <label>Word gap (px, 0 off) <input id="gap" type="number" min="0" max="64" value="0"></label></div>
 </div>

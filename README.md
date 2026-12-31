@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D24** — [Overlapping glyphs and dense tiled backgrounds](docs/layers.md). Try `npm run designer -- --storm` for Storm Watch.
+
 **D23** — [Touching glyphs and shared ink colors](docs/joined.md). Try `npm run designer -- --joined` for Surf Watch.
 
 **D22** — [Variable-width and multicolor HUDs](docs/proportional.md). Try `npm run designer -- --adaptive` for text over moving scenery.

@@ -1,3 +1,4 @@
+import {readLayers} from './layers.js';
 // D22. Indexed color separation, column segmentation and deterministic
 // template matching. All masks are column-major so a glyph carries its width.
 import {builtIn} from './bitmap-font.js';
@@ -7,13 +8,23 @@ function check(ok) {if(!ok) throw Error('Invalid proportional OCR settings');}
 
 export function proportionalSpec(input) {
   check(input && Object.getPrototypeOf(input)===Object.prototype &&
-    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined'].includes(k)));
+    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined','overlap','tile'].includes(k)));
   const {inks,h,threshold=95,space=0,glyphs}=input;
   check(Array.isArray(inks) && integer(inks.length,1,8) &&
     new Set(inks).size===inks.length && Array.from(inks).every(i=>integer(i,0,255)));
   check(integer(h,1,32) && integer(threshold,75,100) && integer(space,0,64));
   const spec={inks:[...inks],h,threshold,space};
   if(input.joined!==undefined) {check(typeof input.joined==='boolean');spec.joined=input.joined;}
+  if(input.tile!==undefined || input.overlap!==undefined) {
+    const {tile,overlap=0}=input;
+    check(!space && !input.joined && integer(overlap,0,4) && (overlap || tile));
+    spec.overlap=overlap;
+    if(tile!==undefined) {
+      check(Array.isArray(tile) && tile.length===4 &&
+        Array.from(tile).every((n,i)=>integer(n,i<2?0:1,i<2?65535:64)));
+      spec.tile=[...tile];
+    }
+  }
   if(glyphs===undefined) {
     check([7,14,21,28].includes(h));
     return spec;
@@ -95,6 +106,8 @@ function similarity(mask,template,custom) {
 }
 export function readProportional(frame,rule) {
   const {glyphs,h,space,threshold}=rule.adaptive;
+  if(rule.adaptive.overlap!==undefined)
+    return readLayers(frame,rule,rule.adaptive.glyphs??alphabet(rule.adaptive.h));
   if(rule.adaptive.joined) return readJoined(frame,rule);
   const parts=splitRow(frame,rule);
   const reject=(reason,confidence=0)=>({accepted:false,confidence,reason});
