@@ -28,7 +28,7 @@ export function bindBitmap(frame,{box,role,font,sample}) {
 
 // Find high-contrast built-in label glyphs followed by one value. Bound the
 // scan to the design stage. The resulting rules read only the value cells.
-const names={HP:'health',AMMO:'ammo',FUEL:'fuel',SCORE:'score',ARM:'armor',PACK:'inventory',MP:'mana'};
+const names={HP:'health',HEALTH:'health',LIVES:'lives',TIME:'timer',TIMER:'timer',TRIES:'tries',SEQUENCE:'sequence',AMMO:'ammo',FUEL:'fuel',SCORE:'score',ARM:'armor',PACK:'inventory',MP:'mana'};
 const first=new Set(Object.keys(names).map(label=>builtIn[label[0]]));
 export function detectBitmap(frame) {
   const {width,height,indices}=frame,rules=[];
@@ -45,7 +45,7 @@ export function detectBitmap(frame) {
       if(!first.has(maskAt(frame,x,y,font))) continue;
       let label='';
       const at=i=>readBitmap(frame,{x:x+i*pitch,y,font,length:1});
-      for(let i=0;i<5 && /^[A-Z]$/.test(at(i)??'');i++) label+=at(i);
+      for(let i=0;i<10 && /^[A-Z]$/.test(at(i)??'');i++) label+=at(i);
       if(!Object.hasOwn(names,label)||![' ',':'].includes(at(label.length))) continue;
       const role=names[label];
       let prefix=label+at(label.length);

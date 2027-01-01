@@ -432,6 +432,22 @@ function showStudy(result) {
   $('proposal').hidden=false;
   $('rules').textContent=JSON.stringify(result.profile,null,2);
   $('samples').replaceChildren(...result.matches.map((i,k)=>new Option('Capture '+(k+1)+' / Scene '+(i+1),k)));
+  $('meanings').replaceChildren();
+  for(const [i,scene] of result.profile.scenes.entries()) for(const rule of scene.hud??[]) {
+    if(rule.role!=='counter') continue;
+    const evidence=result.reports[i].meanings?.find(m=>m.x===rule.x && m.y===rule.y);
+    const label=document.createElement('label'),select=document.createElement('select');
+    for(const option of ['number','score','health','ammo','lives','timer','tries','sequence'])
+      select.add(new Option(option,option));
+    select.value=rule.meaning??'number';
+    select.onchange=()=>{
+      if(select.value==='number') delete rule.meaning;
+      else rule.meaning=select.value;
+      $('rules').textContent=JSON.stringify(result.profile,null,2);
+    };
+    label.append('Scene '+(i+1)+' · '+rule.x+','+rule.y+' ',select,' '+(evidence?.reason??'Review label'));
+    $('meanings').append(label,document.createElement('br'));
+  }
   $('report').textContent=result.reports.map((r,i)=>{
     const scene=result.profile.scenes[i];
     const ids=result.matches.flatMap((v,k)=>v===i?[k+1]:[]).join(', ');

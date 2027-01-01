@@ -3,7 +3,7 @@ import {builtIn} from '../../src/bitmap-font.js';
 import {validateHud} from '../../src/hud.js';
 import {readProportional} from '../../src/proportional.js';
 
-const labels={HP:'health',AMMO:'ammo',MP:'mana',PACK:'inventory',SCORE:'score',FUEL:'fuel',ARM:'armor'};
+const labels={HP:'health',HEALTH:'health',LIVES:'lives',TIME:'timer',TIMER:'timer',TRIES:'tries',SEQUENCE:'sequence',AMMO:'ammo',MP:'mana',PACK:'inventory',SCORE:'score',FUEL:'fuel',ARM:'armor'};
 const templates=Object.entries(labels).map(([label,role])=>{
   const pixels=[];
   for(let i=0;i<label.length;i++) for(let j=0;j<35;j++) {

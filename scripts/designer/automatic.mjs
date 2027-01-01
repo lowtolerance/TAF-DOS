@@ -1,3 +1,4 @@
+import {inferMeaning} from './semantics.mjs';
 import {learnCounters,counters,readShapes} from './numbers.mjs';
 import {detectSlots} from './slots.mjs';
 // Passive observation in the local designer only. No input synthesis, no AI.
@@ -17,14 +18,16 @@ export function programPackage(path) {
     description:'Standalone DOS program',version:'1.0.0',display:'vga',storage:'scratch'}});
 }
 
+const clocks=new WeakMap();
 const plane=f=>f.mode==='text'?f.bytes:f.indices;
 export function observer(samples) {
   let pending,at,last,active=false,fields;
   const values=new Set();
-  function sampleNumbers(f) {
+  function sampleNumbers(f,now) {
     if(!f || f.width!==pending.width || f.height!==pending.height || !f.indices) return;
     const key=fields.map(r=>readShapes(f,r)?.value??'').join('/');
     if(!key.replaceAll('/','') || values.has(key)) return;
+    clocks.get(samples).set(f,now);
     values.add(key);
     keep(f);
   }
@@ -39,7 +42,7 @@ export function observer(samples) {
   }
   function observe(f,now=performance.now()) {
     if(!active || samples.length>=16) return;
-    if(fields) return sampleNumbers(f);
+    if(fields) return sampleNumbers(f,now);
     if(pending && now-at>=180) {keep(pending);last=now;}
     // Moving graphics may never settle. Periodically take a fresh frame.
     if(f.mode==='graphics' && now-last>=650) {keep(f);last=now;}
@@ -55,8 +58,9 @@ export function observer(samples) {
       fields=numbers && f?.indices?counters(f):undefined;
       if(numbers && !fields?.length) throw Error('No isolated bitmap digits found. Wait for the HUD and try again.');
       active=true;pending=f;at=last=now;
+      clocks.set(samples,new WeakMap());
       values.clear();
-      if(fields) sampleNumbers(f);
+      if(fields) sampleNumbers(f,now);
       else keep(f);
     },
     stop() {if(active && !fields) keep(pending);pending=null;active=false;},
@@ -98,7 +102,13 @@ export function automaticProfile(frames) {
         if(common>data.length*.95 && witness>=0 && s.anchors.length<8)
           s.anchors.push({x:witness%s.width,y:Math.floor(witness/s.width),value:data[witness]});
       }
-      proposals.unshift(...learnCounters(group));
+      const learned=learnCounters(group);
+      result.reports[i].meanings=learned.map(r=>{
+        const {reason,...binding}=inferMeaning(group,r,clocks.get(frames)??new WeakMap());
+        Object.assign(r,binding);
+        return {x:r.x,y:r.y,reason};
+      });
+      proposals.push(...learned);
       slots=detectSlots(group);
       if(slots) proposals.unshift(slots.rule);
       const scans=group.map(findProportional);
@@ -115,6 +125,7 @@ export function automaticProfile(frames) {
     const kept=[],seen=new Set();
     for(const rule of proposals) {
       if(kept.length===8) break;
+      if(rule.role==='counter' && kept.some(a=>a.font && a.x===rule.x && a.y===rule.y)) continue;
       const id=[rule.role,rule.x,rule.y].join('/');
       if(seen.has(id)) continue;
       seen.add(id);

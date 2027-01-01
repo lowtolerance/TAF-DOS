@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D34** — [Review automatic HUD labels](docs/semantics.md). The designer explains each proposed label and lets you correct it before export.
+
 **D33** — [Learn bitmap digits from real game counters](docs/numbers.md). Auto study can follow changing values while ignoring unrelated motion.
 
 **D32** — [Mouse, joystick and changing graphical selections](docs/games.md). All four FreeDOS games now reach interactive screens.

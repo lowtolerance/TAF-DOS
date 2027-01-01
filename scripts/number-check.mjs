@@ -17,8 +17,10 @@ function verify(f,profile,x,value) {
   const view=describeFrame(f,profile);
   const index=profile.scenes[0].hud.findIndex(r=>r.role==='counter' && r.x===x);
   assert.ok(index>=0);
+  const label=x===262?'SCORE':'NUMBER';
+  assert.equal(view.hud[index].label,label);
   assert.equal(view.hud[index].value,value);
-  samples.push([f,hudCells(view,80),new RegExp('NUMBER +'+value+'\\b')]);
+  samples.push([f,hudCells(view,80),new RegExp(label+' +'+value+'\\b')]);
 }
 async function play(name,hash,run) {
   const file=join(dir,name);
@@ -61,7 +63,7 @@ async function play(name,hash,run) {
 await play('SMILEY.EXE','24c7dc63e4d09e83a3169ab74a95b4734ad13017ccd02f59177cb1f7ba3fa248',
   async({guest,until,learn,study})=>{
     const start=await until(f=>f.indices[3*320+263]===8 && f.indices[0]===253 && f.palette[8*3]>55);
-    study.start(start,0,true);
+    study.start(start,performance.now(),true);
     guest.pointer({left:true});await wait(150);guest.pointer({});
     // Sample settled scores after successive wall rebounds. Locate the
     // moving yellow sprite independently of the displayed score.
@@ -91,7 +93,7 @@ await play('SMILEY.EXE','24c7dc63e4d09e83a3169ab74a95b4734ad13017ccd02f59177cb1f
 await play('SAYSWHO.EXE','1e71a9a36bb0caebd0feb2f98281a0a42dd65fa132ecbcb321c7cafe1a70b711',
   async({guest,until,learn,study})=>{
     const start=await until(f=>f.indices[0]===250 && f.palette[15*3]>160 && f.indices[3*320+82]===15 && f.indices[3*320+304]===15);
-    study.start(start,0,true);
+    study.start(start,performance.now(),true);
     guest.key('enter');
     const one=await until(f=>f.indices[0]===250 && f.indices[2*320+83]===15 && f.indices[3*320+81]===250);
     const profile=learn();
@@ -101,3 +103,26 @@ await play('SAYSWHO.EXE','1e71a9a36bb0caebd0feb2f98281a0a42dd65fa132ecbcb321c7ca
   });
 assert.equal(samples.length,6);
 verifyGameTiers(samples);
+
+// Separate synthetic qualification for captions that the games above lack.
+const {builtIn}=await import('../src/bitmap-font.js');
+const captionSamples=[];
+for(const [caption,expected] of [['HP','HP'],['AMMO','AMMO'],['LIVES','LIVES'],['TIME','TIME']]) {
+  function panel(digit) {
+    const width=160,height=48,indices=Buffer.alloc(width*height);
+    for(const [i,ch] of [...caption].entries()) for(let j=0;j<42;j++)
+      if(builtIn[ch][j]==='1')
+        indices[(10+Math.floor(j/6))*width+90-caption.length*6+i*6+j%6]=1;
+    for(let y=0;y<11;y++) for(let x=0;x<7;x++)
+      if(!x || x===6 || !y || y===10 || (digit===8 && y===5)) indices[(8+y)*width+96+x]=2;
+    const palette=Buffer.alloc(768),rgba=Buffer.alloc(width*height*4);
+    palette.set([255,255,255,255,220,0],3);
+    indices.forEach((v,i)=>{rgba.set(palette.subarray(3*v,3*v+3),4*i);rgba[4*i+3]=255;});
+    return {mode:'graphics',width,height,indices,rgba,palette};
+  }
+  const a=panel(0),b=panel(8),{profile}=automaticProfile([a,b]);
+  for(const [f,value] of [[a,0],[b,8]])
+    captionSamples.push([f,hudCells(describeFrame(f,profile),80),new RegExp(expected+' +'+value+'\\b')]);
+}
+console.log('Synthetic HP, AMMO, LIVES and TIME captions');
+verifyGameTiers(captionSamples);

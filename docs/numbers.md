@@ -34,7 +34,7 @@ npm run designer -- --program ../games/SMILEY.EXE --mouse ../games/CTMOUSE.EXE
    the four previews. Keep exported packages private unless you can
    distribute the game and its drivers.
 
-The generic **NUMBER** label avoids guessing what an unlabeled number means.
+D34 [suggests labels](semantics.md) and retains **NUMBER** when evidence is insufficient.
 The reader only matches learned masks. It keeps leading zeros and hides
 an unrecognized field, a field with inadequate palette contrast or a
 field whose clear space is occupied. It never extrapolates the next value.

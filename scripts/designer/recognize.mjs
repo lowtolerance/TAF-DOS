@@ -3,11 +3,11 @@ import {detectBitmap} from './ocr.mjs';
 // Unlabeled bars stay generic until the author assigns a role.
 import {validateHud} from '../../src/hud.js';
 
-const names={hp:'health',health:'health',life:'health',armor:'armor',armour:'armor',
+const names={hp:'health',health:'health',life:'health',lives:'lives',tries:'tries',time:'timer',timer:'timer',sequence:'sequence',points:'score',armor:'armor',armour:'armor',
   ammo:'ammo',ammunition:'ammo',score:'score',fuel:'fuel',mp:'mana',mana:'mana',
   inventory:'inventory',items:'inventory',pack:'inventory',dialogue:'dialogue',says:'dialogue',menu:'menu'};
 const pattern=new RegExp('\\b('+Object.keys(names).join('|')+')\\s*[:=]\\s*','gi');
-const spaced=/\b(hp|health|life|armor|armour|ammo|ammunition|score|fuel|mp|mana)\b\s+(?=\d)/gi;
+const spaced=/\b(hp|health|life|lives|tries|time|timer|sequence|points|armor|armour|ammo|ammunition|score|fuel|mp|mana)\b\s+(?=\d)/gi;
 function textBindings(f,automatic) {
   const items=[];
   for(let y=0;y<f.height && items.length<8;y++) {

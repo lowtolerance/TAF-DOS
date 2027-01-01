@@ -1,11 +1,12 @@
+import {captions,captionVisible} from './counter-caption.js';
 import {temporalReading} from './temporal.js';
 import {proportionalSpec,readProportional} from './proportional.js';
 import {counterBoundary,fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
 // D20 runtime. All coordinates and role assignments come from the reviewed
 // package. No inference, provider, host callbacks or cross-frame state.
-export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax','slot','counter']);
-const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP','SLOT','NUMBER'];
-const numeric=role=>roles.indexOf(role)<7 || role==='healthMax' || role==='counter';
+export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax','slot','counter','lives','timer','tries','sequence']);
+const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP','SLOT','NUMBER','LIVES','TIME','TRIES','SEQUENCE'];
+const numeric=role=>roles.indexOf(role)<7 || role==='healthMax' || roles.indexOf(role)>=roles.indexOf('counter');
 function check(ok) {if(!ok) throw Error('Invalid HUD binding');}
 export function validateHud(items,mode,width,height) {
   check(Array.isArray(items) && items.length>0 && items.length<=8);
@@ -28,7 +29,7 @@ export function validateHud(items,mode,width,height) {
       return {role:'slot',x,y,length,slots:{h,step,tiles:pairs}};
     }
     check(item && item.role!=='slot' && Object.getPrototypeOf(item)===Object.prototype && Object.keys(item).every(k=>
-      ['role','x','y','length',...(text?['prefix']:Object.hasOwn(item,'adaptive')?['adaptive']:item.font?['font','prefix']:['fill','empty'])].includes(k)));
+      ['role','x','y','length',...(text?['prefix']:Object.hasOwn(item,'adaptive')?['adaptive']:item.font?['font','prefix',...(item.role==='counter'?['meaning','caption']:[])]:['fill','empty'])].includes(k)));
     const {role,x,y,length,prefix,fill,empty}=item;
     check(roles.includes(role) && [x,y,length].every(Number.isInteger) &&
       x>=0 && y>=0 && y<height && length>0 && x+length<=width);
@@ -60,6 +61,21 @@ export function validateHud(items,mode,width,height) {
       check(length<=40 && x+length*font.w*font.scale<=width && y+font.h*font.scale<=height);
       if(prefix!==undefined) check(typeof prefix==='string' && /^[ -~]{1,12}$/.test(prefix) &&
         x>=prefix.length*font.w*font.scale);
+      if(role==='counter') {
+        const {meaning,caption:c}=item;
+        check(meaning===undefined || Object.values(captions).includes(meaning));
+        if(c!==undefined) {
+          check(c && Object.getPrototypeOf(c)===Object.prototype &&
+            Object.keys(c).every(k=>['x','y','ink','paper','scale','text'].includes(k)) &&
+            typeof c.text==='string' && /^[A-Z]+:?$/.test(c.text) &&
+            Object.hasOwn(captions,c.text.replace(':','')) &&
+            [c.x,c.y,c.ink,c.paper,c.scale].every(Number.isInteger) &&
+            c.x>=0 && c.y>=0 && c.ink>=0 && c.paper>=0 && c.ink<256 && c.paper<256 &&
+            c.ink!==c.paper && c.scale>=1 && c.scale<=3 &&
+            c.x+c.text.length*6*c.scale<=x && c.y+7*c.scale<=height);
+        }
+        return {role,x,y,length,font,...(meaning?{meaning}:{}),...(c?{caption:{...c}}:{})};
+      }
       return {role,x,y,length,font,...(prefix!==undefined?{prefix}:{})};
     }
     if(text) {
@@ -112,7 +128,7 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
       ratio=filled/length;
       value=Math.round(ratio*100)+'%';
     } else {
-      if(role==='counter' && !counterBoundary(frame,rule)) continue;
+      if(role==='counter' && (!counterBoundary(frame,rule) || (rule.caption && !captionVisible(frame,rule.caption)))) continue;
       if(font && prefix) {
         const pitch=font.w*font.scale;
         if(readBitmap(frame,{font,x:x-pitch*prefix.length,y,length:prefix.length})!==prefix) continue;
@@ -130,8 +146,9 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
       }
     }
     if(report) {report.accepted=true;delete report.reason;}
-    result.push({role,...(report?{confidence:report.confidence}:{}),...(report?.temporal?{temporal:true,expires:report.expires}:{}),
-      label:labels[roles.indexOf(role)]+(report?.temporal?'~':''),value,...(ratio!==undefined?{ratio}:{})});
+    const displayRole=rule.meaning??role;
+    result.push({role:displayRole,...(report?{confidence:report.confidence}:{}),...(report?.temporal?{temporal:true,expires:report.expires}:{}),
+      label:labels[roles.indexOf(displayRole)]+(report?.temporal?'~':''),value,...(ratio!==undefined?{ratio}:{})});
   }
   return result;
 }
