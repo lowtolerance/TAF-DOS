@@ -80,7 +80,7 @@ function graphicsFrame(width,height,bpp,layout) {
     ...(bpp<=8 ? {indices:Buffer.alloc(n),palette:Buffer.alloc(768)} : {})};
 }
 
-export function captureVga(vm) {
+export function captureVga(vm,includeFont=false) {
   const screen=vm.screen_adapter, vga=vm.v86?.cpu?.devices?.vga;
   if (!screen || vga?.screen!==screen || !vga.pixel_buffer || !vga.vga256_palette ||
       !vga.plane2 || typeof vga.screen_fill_buffer!=='function' ||
@@ -132,7 +132,7 @@ export function captureVga(vm) {
     // Export only selected 8 KiB font banks, never the rest of the VM.
     const page=n=>Buffer.from(vga.plane2.buffer,vga.plane2.byteOffset+n*8192,8192);
     const a=page(pageA), b=page(pageB);
-    frame.font=baseFont.equals(a) && pageA===pageB ? null : {
+    frame.font=!includeFont && baseFont.equals(a) && pageA===pageB ? null : {
       height:(vga.max_scan_line&31)+1,
       width:vga.clocking_mode&8 ? 16 : vga.clocking_mode&1 ? 8 : 9,
       lineGraphics:!!(vga.attribute_mode&4),

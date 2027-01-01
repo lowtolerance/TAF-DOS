@@ -1,3 +1,4 @@
+import {interfaceSpec,visibleInterface} from './interface.js';
 import {readHud,validateHud} from './hud.js';
 // Pure presentation metadata. Never interpret commands, paths or terminal escapes.
 import {glyphs} from '../scripts/console-tty.js';
@@ -23,7 +24,7 @@ export function validateEnhancement(profile) {
   fields(profile,['version','scenes']);
   requireField(profile.version===1 && profile.scenes?.length>0);
   return {version:1,scenes:list(profile.scenes,16,s=>{
-    fields(s,['mode','width','height','anchors','title','description','lines','actions','focus','meters','colors','hud']);
+    fields(s,['mode','width','height','anchors','title','description','lines','actions','focus','meters','colors','hud','ui']);
     const {mode,width,height}=s, text=mode==='text';
     requireField((text || mode==='graphics') && integer(width-1,text?160:4096) &&
       integer(height-1,text?60:4096) && Number.isInteger(width) && Number.isInteger(height));
@@ -70,7 +71,7 @@ export function validateEnhancement(profile) {
       focus={x,y,w,h};
     }
     return {mode,width,height,anchors,title:label(s.title,48),description:label(s.description,160),
-      lines,actions,meters,colors,...(s.hud!==undefined?{hud:validateHud(s.hud,mode,width,height)}:{}),...(focus?{focus}:{})};
+      lines,actions,meters,colors,...(s.ui!==undefined?{ui:interfaceSpec(s.ui,text,width,height)}:{}),...(s.hud!==undefined?{hud:validateHud(s.hud,mode,width,height)}:{}),...(focus?{focus}:{})};
   })};
 }
 
@@ -97,7 +98,11 @@ export function describeFrame(frame,profile,history) {
     history.scene=s;
   }
   if (!s) return null;
-  const {title,description,actions,focus}=s;
+  const {title,description,focus}=s;
+  const ui=s.ui?visibleInterface(s.ui,frame):[];
+  const actions=[...s.actions];
+  for(const {key,value} of ui) if(key && actions.length<8 && !actions.some(a=>a.key===key))
+    actions.push({key,label:value});
   const lines=s.lines.map(({x,y,length})=>read(x,y,length).trim()).filter(Boolean);
   for (const m of s.meters) {
     let filled=0;
@@ -106,8 +111,11 @@ export function describeFrame(frame,profile,history) {
   }
   const diagnostics=[];
   const hud=readHud(s.hud??[],frame,read,diagnostics,history);
+  for(const {role,value} of ui)
+    if(hud.length<16 && !hud.some(h=>h.value===value || h.value.endsWith('] '+value)))
+      hud.push({role:role==='control'?'menu':role,label:role==='control'?'KEY':role==='menu'?'MENU':'TALK',value});
   const plain=[title,description,...hud.map(a=>a.label+" "+a.value),...lines,...actions.map(a=>'['+a.key+'] '+a.label)].join('\n');
-  return {title,description,lines,actions,focus,colors:s.colors,plain,...(s.hud?{hud}:{}),...(diagnostics.length?{diagnostics}:{})};
+  return {title,description,lines,actions,focus,colors:s.colors,plain,...(s.hud || ui.length?{hud}:{}),...(s.ui?{ui}:{}),...(diagnostics.length?{diagnostics}:{})};
 }
 
 // Keep the palette and crop RGBA and indexed planes together. The host

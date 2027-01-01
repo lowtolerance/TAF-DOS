@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D40–D43** — [Phrase learning, visible controls and RBI over SSH](docs/rbi.md). The original ANSI 16 path remains available without RBI.
+
 **D39** — [Learn inventory lettering from gameplay](docs/pixel-font.md). Teach proportional or embedded bitmap letters with labeled screen samples, without a separate font file.
 
 **D38** — [Discover inventory fonts and row layouts](docs/inventory-discovery.md). Auto study reads supported local font sheets without a hand-entered grid.

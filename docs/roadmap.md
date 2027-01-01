@@ -33,6 +33,10 @@
 | D37 | [Inventory caption matching and real-game replay](item-names.md) | Experimental |
 | D38 | [Automatic font and inventory layout discovery](inventory-discovery.md) | Experimental |
 | D39 | [Screen-trained inventory lettering](pixel-font.md) | Experimental |
+| D40 | [Learn from common phrases](rbi.md) | Experimental |
+| D41 | [Visible controls and dialogue](rbi.md) | Experimental |
+| D42 | [RBI surface and semantic snapshots](rbi.md) | Experimental |
+| D43 | [Signal Run in Relay over SSH](rbi.md) | Experimental |
 
 ## D16 goals
 

@@ -502,6 +502,7 @@ function showStudy(result) {
       (r.fields?'  ·  '+(r.fields.join(', ')||'No verified HUD fields'):'')+
       (scene.hud??[]).filter(a=>a.role==='counter').map(a=>
         '  ·  Number at '+a.x+','+a.y+' learned digits '+Object.keys(a.font.glyphs).join('')).join('')+
+      (r.phrases?'  ·  Check inferred labels '+r.phrases.join(', '):'')+
       (r.inventory?'  ·  '+r.inventory:'')+
       (r.bounds?'  ·  change at '+r.bounds.x+','+r.bounds.y+' ('+r.bounds.w+' × '+r.bounds.h+')':'');
   }).join('\n');

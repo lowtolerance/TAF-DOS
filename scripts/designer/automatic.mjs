@@ -1,3 +1,7 @@
+import {phraseFont} from './phrases.mjs';
+import {pixelWords} from './pixel-font.mjs';
+import {identify,visibleInterface} from '../../src/interface.js';
+import {tile} from '../../src/visual-hud.js';
 import {discoverItems} from './discover-items.mjs';
 import {itemList,namePack,findCaption,automaticNames} from './item-names.mjs';
 import {textPack} from '../../src/inventory.js';
@@ -89,8 +93,28 @@ export function automaticProfile(frames,inventory,fonts=[]) {
       throw Error('Application launch failed. Check required files and devices before studying the screen.');
   }
   const result=generate(frames,{single:true});
+  const learnedFont=!fonts.some(f=>f.pixel) && !inventory ? phraseFont(frames) : undefined;
+  if(learnedFont) fonts=[learnedFont,...fonts];
   for(const [i,s] of result.profile.scenes.entries()) {
     const group=frames.filter((_,k)=>result.matches[k]===i);
+    const alphabet=fonts.find(f=>f.pixel);
+    if(s.mode==='graphics' && alphabet && s.width<=640 && s.width*s.height<=1048576) {
+      const ui=[];
+      for(const {y,ink,line} of pixelWords(group[0],alphabet)) {
+        if(!identify(line) || ui.some(a=>a.y===y)) continue;
+        const h=alphabet.h,pixels=tile(group[0],0,y,s.width,h);
+        if(group.every(f=>tile(f,0,y,s.width,h)===pixels))
+          ui.push({y,h,pixels,ink,line});
+        if(ui.length===10) break;
+      }
+      if(ui.length) s.ui=ui;
+      if(learnedFont) result.reports[i].phrases=learnedFont.evidence;
+    }
+    if(s.mode==='text' && group.every(f=>visibleInterface(true,f).length)) {
+      s.ui=true;
+      const keys=new Set(visibleInterface(true,group[0]).map(a=>a.key));
+      s.actions=s.actions.filter(a=>!keys.has(a.key));
+    }
     let slots;
     const proposals=[...(s.hud??[])];
     if(s.mode==='graphics' && s.width*s.height<=1048576) {
@@ -171,7 +195,7 @@ export function automaticProfile(frames,inventory,fonts=[]) {
       if(rule.role==='counter' && kept.some(a=>a.font && a.x===rule.x && a.y===rule.y)) continue;
       const id=[rule.role,rule.x,rule.y].join('/');
       if(seen.has(id)) continue;
-      const candidate={scenes:[{...s,hud:[rule]}]};
+      const candidate={scenes:[{...s,ui:undefined,hud:[rule]}]};
       if(group.every((f,j)=>{
         const hud=describeFrame(f,candidate)?.hud;
         if(rule.items || rule.role==='pack') return hud?.length>0;
