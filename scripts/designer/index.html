@@ -85,6 +85,13 @@ figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max
 <div class="row"><input id="sampleText" maxlength="40" placeholder="Exact sample e.g. 085/100" aria-label="Glyph labels">
 <button id="ocrAI" hidden>Review text · 1.8</button></div>
 <div class="row"><button id="train">Learn sample</button><button id="forget">Reset font</button><button id="bindFont">Bind OCR</button></div>
+<details><summary>Inventory font from screen</summary>
+<p>Select one line, type its exact text above and learn it. Use the same line height for more samples. Leave the inventory grid blank and run Auto study on the inventory.</p>
+<div class="row"><label>Ink index <input id="inventoryInk" type="number" min="0" max="255" placeholder="auto"></label>
+<label>Word gap <input id="inventoryGap" type="number" min="0" max="32" placeholder="auto"></label></div>
+<button id="learnInventory">Learn inventory letters</button>
+<button id="resetInventory">Reset inventory letters</button>
+<small id="inventoryInfo" role="status">No screen letters learned</small></details>
 <small id="fontInfo">Built-in alphabet</small>
 </details>
 <div id="hint"></div><div class="row"><button id="undo">Undo</button><button id="draft">Suggest locally</button><button id="inspect" hidden>Review for 1.8</button></div>

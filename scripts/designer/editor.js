@@ -397,6 +397,18 @@ function studyControls(active,count) {
   $('clear').disabled=!active && !count;
   $('generate').disabled=active || count<2;
 }
+on('learnInventory',async()=>{
+  const sample=$('sampleText').value,box=pick(),ink=$('inventoryInk').value;
+  const info=await post('learn-inventory',{box,sample,ink:ink===''?null:Number(ink),gap:Number($('inventoryGap').value)});
+  discard();
+  $('inventoryInfo').textContent=info.count+' letters · '+info.h+' px high · ink '+info.ink+' · word gap '+info.gap;
+});
+on('resetInventory',async()=>{
+  await post('reset-inventory');
+  discard();
+  $('inventoryInfo').textContent='No screen letters learned';
+  $('inventoryInk').value=$('inventoryGap').value='';
+});
 on('watch',async()=>{
   discard();
   const ticket=epoch;

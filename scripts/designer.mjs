@@ -1,3 +1,4 @@
+import {learnPixels} from './designer/pixel-font.mjs';
 import {localFonts} from './designer/atlas.mjs';
 import {observer,automaticProfile,programPackage} from './designer/automatic.mjs';
 import {bindProportional,inferInks} from './designer/proportional.mjs';
@@ -26,7 +27,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
   const samples=[],recent=[];
-  let fonts=[];
+  let fonts=[],pixelFont;
   const study=observer(samples);
   let frozenSequence=[];
   const token=randomUUID();
@@ -127,6 +128,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
       const data=JSON.parse(Buffer.concat(chunks).toString());
       switch (req.url) {
         case '/begin':
+          pixelFont=undefined;
           study.cancel();
           samples.length=0;
           return send({ok:true});
@@ -189,7 +191,14 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
         case '/finish':
           study.stop();
           return send({count:samples.length});
-        case '/draft': return send(automaticProfile(samples,data.inventory,fonts));
+        case '/learn-inventory': {
+          pixelFont=learnPixels(frozen,data,pixelFont);
+          return send({count:pixelFont.table.size,h:pixelFont.h,ink:pixelFont.ink,gap:pixelFont.wordGap});
+        }
+        case '/reset-inventory':
+          pixelFont=undefined;
+          return send({ok:true});
+        case '/draft': return send(automaticProfile(samples,data.inventory,pixelFont?[pixelFont,...fonts]:fonts));
         case '/collect': {
           if (samples.length>=16 || samples.reduce((n,f)=>n+f.width*f.height,0)+frozen.width*frozen.height>8388608)
             throw Error('Capture limit reached. Remove a sample first.');

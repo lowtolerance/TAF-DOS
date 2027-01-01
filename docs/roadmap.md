@@ -32,6 +32,7 @@
 | D36 | [Named items, equipped weapons, pickups and swaps](inventory.md) | Experimental |
 | D37 | [Inventory caption matching and real-game replay](item-names.md) | Experimental |
 | D38 | [Automatic font and inventory layout discovery](inventory-discovery.md) | Experimental |
+| D39 | [Screen-trained inventory lettering](pixel-font.md) | Experimental |
 
 ## D16 goals
 

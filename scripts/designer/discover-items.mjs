@@ -1,3 +1,4 @@
+import {pixelWords} from './pixel-font.mjs';
 import {standard} from './atlas.mjs';
 import {tile} from '../../src/visual-hud.js';
 
@@ -75,7 +76,7 @@ function picture(f,{x,y},font,paper) {
 }
 
 function discover(f,font,paper) {
-  const hits=words(f,font,paper);
+  const hits=font.pixel?pixelWords(f,font):words(f,font,paper);
   const rows=[];
   for(const hit of hits) {
     const name=hit.line.replace(/\s+\[\d+g\]$/i,'').replace(/^(an?|the) +/i,'');
