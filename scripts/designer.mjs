@@ -185,7 +185,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
         case '/finish':
           study.stop();
           return send({count:samples.length});
-        case '/draft': return send(automaticProfile(samples));
+        case '/draft': return send(automaticProfile(samples,data.inventory));
         case '/collect': {
           if (samples.length>=16 || samples.reduce((n,f)=>n+f.width*f.height,0)+frozen.width*frozen.height>8388608)
             throw Error('Capture limit reached. Remove a sample first.');

@@ -1,3 +1,4 @@
+import {textPack} from '../../src/inventory.js';
 import {recognize} from './recognize.mjs';
 // D19. Only pixels and cells participate. Never use host identities, input
 // history or an AI provider to classify a capture.
@@ -11,6 +12,12 @@ const row=(f,y)=>Array.from(f.bytes.subarray(y*f.width,(y+1)*f.width),ascii).joi
 function related(a,b) {
   if (!sameSize(a,b)) return false;
   if (a.mode==='text') {
+    if(textPack(a).length && textPack(b).length) {
+      for(let y=0;y<a.height;y++) {
+        const x=row(a,y).indexOf('Inventory:');
+        if(x>=0 && row(b,y).indexOf('Inventory:')===x) return true;
+      }
+    }
     // Normalize numbers, but retain menu shortcuts and changing headings.
     for (let y=0;y<a.height;y++) {
       const key=f=>row(f,y).replace(/\[[a-z0-9]\]|\d+/gi,m=>m.startsWith('[')?m:'#').replace(/ +/g,' ');
@@ -104,6 +111,16 @@ function analyze(group,others,n) {
   }
   if (remaining.length || scene.anchors.length<(mode==='text'?1:2))
     throw Error('No reliable anchors for screen '+n+'. Remove ambiguous captures or use the manual editor.');
+  if(mode==='text' && group.every(g=>textPack(g).length)) {
+    for(let y=0;y<height;y++) {
+      const value='Inventory:',x=row(f,y).indexOf(value);
+      const matches=g=>g.mode==='text' && g.width===width && g.height===height && row(g,y).indexOf(value)===x;
+      if(x>=0 && group.every(matches) && !peers.some(matches)) {
+        scene.anchors=[{x,y,value}];
+        break;
+      }
+    }
+  }
   if(mode==='text') scene.title=scene.anchors[0].value.slice(0,48).trim();
   scene.description=mode==='text'?'Read the current DOS screen and available choices.':
     scene.focus?'Detail around the changing region.':'Full indexed graphics screen.';

@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D37** — [Match inventory icons to captions and read keyed inventory lists](docs/item-names.md). Includes private capture replay instructions for IVAN and Dungeon Crawl.
+
 **D36** — [Learn inventory items and track weapon changes](docs/inventory.md). Review icons, name items and confirm the equipped marker in Auto study.
 
 **D35** — [Graphical icons, inventory occupancy and gauges](docs/visual-hud.md). Learn status indicators even when the application prints no numbers.

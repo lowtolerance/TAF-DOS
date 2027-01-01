@@ -2,6 +2,41 @@ import {normalizeSlot} from './inventory.js';
 // Bounded indexed regions only. A partial match never supplies a count.
 function check(ok) {if(!ok) throw Error('Invalid visual HUD binding');}
 const byte=v=>Number.isInteger(v)&&v>=0&&v<=255;
+export function itemSpec(rule,width,height) {
+  const {x,y,length,items}=rule;
+  check(items && Object.keys(rule).every(k=>['role','x','y','length','items'].includes(k)) &&
+    Object.keys(items).every(k=>['h','step','count','tiles','names'].includes(k)));
+  const {h,step,count,tiles,names}=items;
+  check([x,y,length,h,step,count].every(Number.isInteger) && x>=0 && y>=0 &&
+    length>=2 && length<=32 && h>=2 && h<=32 && count>=1 && count<=16 &&
+    step>=h && step<=height && x+length<=width && y+(count-1)*step+h<=height &&
+    Array.isArray(tiles) && Array.isArray(names) && tiles.length===names.length &&
+    tiles.length>=1 && tiles.length<=16 && new Set(tiles).size===tiles.length &&
+    Array.from(tiles).every(t=>typeof t==='string' && t.length===length*h*2 &&
+      /^[a-f0-9]+$/.test(t) && new Set(Buffer.from(t,'hex')).size>1) &&
+    Array.from(names).every(n=>typeof n==='string' && /^[a-z][a-z0-9 ._-]{1,31}$/i.test(n)) &&
+    new Set(names.map(n=>n.toLowerCase())).size===names.length);
+  return {role:'items',x,y,length,items:{h,step,count,tiles:[...tiles],names:[...names]}};
+}
+
+export function readItems(f,{x,y,length,items:{h,step,count,tiles,names}}) {
+  const rows=[];
+  if(!f.indices) return rows;
+  for(let i=0;i<count;i++) {
+    const key=tile(f,x,y+i*step,length,h),id=tiles.indexOf(key);
+    if(id<0) continue;
+    const pixels=Buffer.from(key,'hex');
+    if(!pixels.some(c=>visible(f,c,pixels[0]))) continue;
+    if(tiles.some((t,j)=>{
+      if(j===id) return false;
+      const other=Buffer.from(t,'hex');
+      return !pixels.some((c,k)=>visible(f,c,other[k]));
+    })) continue;
+    rows.push({role:'inventory',label:'ITEM '+(i+1),value:names[id]});
+  }
+  return rows;
+}
+
 export function visualSpec(item,width,height) {
   const {role,x,y,length,meaning,visual:v}=item;
   check(Object.keys(item).every(k=>['role','x','y','length','meaning','visual'].includes(k)) &&

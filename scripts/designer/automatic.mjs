@@ -1,3 +1,5 @@
+import {itemList,namePack,findCaption,automaticNames} from './item-names.mjs';
+import {textPack} from '../../src/inventory.js';
 import {iconRows,learnInventory} from './icons.mjs';
 import {inferMeaning} from './semantics.mjs';
 import {learnCounters,counters,readShapes} from './numbers.mjs';
@@ -70,7 +72,7 @@ export function observer(samples) {
   };
 }
 
-export function automaticProfile(frames) {
+export function automaticProfile(frames,inventory) {
   if(!frames.length) throw Error('No visible screen collected. Start after the application loads.');
   if(frames.length>16 || frames.some(f=>!plane(f) || plane(f).length!==f.width*f.height ||
     (f.mode==='graphics' && !plane(f).some(n=>n!==plane(f)[0]))))
@@ -119,6 +121,15 @@ export function automaticProfile(frames) {
       }
       proposals.unshift(...rows.filter(r=>r.meaning==='inventory' && learnInventory(r,group)));
       proposals.push(...rows.filter(r=>r.meaning!=='inventory'),...bars);
+      if(inventory?.icon) {
+        const list=itemList(group,inventory);
+        if(list) proposals.unshift(list);
+      } else if(inventory?.caption) {
+        for(const r of proposals) if(r.visual?.names) namePack(r,group,inventory.caption);
+      } else if(proposals.some(r=>r.visual?.highlight!==undefined)) {
+        const field=findCaption(group[0]);
+        for(const r of proposals) if(r.visual?.names) automaticNames(r,group,field);
+      }
       const learned=learnCounters(group);
       result.reports[i].meanings=learned.map(r=>{
         const {reason,...binding}=inferMeaning(group,r,clocks.get(frames)??new WeakMap());
@@ -136,8 +147,12 @@ export function automaticProfile(frames) {
       }
     }
     if(s.mode==='text') {
+      if(group.every(f=>textPack(f).length)) {
+        proposals.splice(0,proposals.length,{role:'pack'});
+        s.lines=[];
+      }
       // Also recognize labels separated by whitespace, e.g. SCORE  123.
-      for(const f of group) proposals.push(...recognize(f,true));
+      if(proposals[0]?.role!=='pack') for(const f of group) proposals.push(...recognize(f,true));
     }
     const kept=[],seen=new Set();
     for(const rule of proposals) {
@@ -150,13 +165,14 @@ export function automaticProfile(frames) {
       const candidate={scenes:[{...s,hud:[rule]}]};
       if(group.every((f,j)=>{
         const hud=describeFrame(f,candidate)?.hud;
+        if(rule.items || rule.role==='pack') return hud?.length>0;
         if(rule.visual?.names) return hud?.[0]?.label==='PACK';
         if(rule!==slots?.rule) return hud?.length===1;
         const expected=slots.selected[j];
         return expected ? hud?.[0]?.value===String(expected) : hud?.length===0;
       })) {seen.add(id);kept.push(rule);}
     }
-    if(kept.some(r=>r.visual?.names) && group[0].palette)
+    if(kept.some(r=>r.visual?.names || r.items) && group[0].palette)
       result.reports[i].palette=Array.from(group[0].palette);
     if(kept.length) s.hud=kept;
     else delete s.hud;

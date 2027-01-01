@@ -130,7 +130,7 @@ function update() {
   $('scene').value=index;
   $('title').value=s.title;$('desc').value=s.description;
   $('hint').textContent=s.anchors.length+' anchors · '+s.lines.length+' rows · '+s.actions.length+' keys · '+s.meters.length+' meters · '+s.colors.length+' colors';
-  $('fields').textContent=s.hud?.map(b=>(b.meaning??b.role)+' ('+b.x+','+b.y+')').join(' · ') || 'No bindings. Select a value row or a partially filled bar.';
+  $('fields').textContent=s.hud?.map(b=>b.role==='pack'?'Inventory list':(b.meaning??b.role)+' ('+b.x+','+b.y+')').join(' · ') || 'No bindings. Select a value row or a partially filled bar.';
   $('raw').value=JSON.stringify(profile,null,2);
   $('undo').disabled=!history.length;
   $('remove').disabled=profile.scenes.length<2;
@@ -410,7 +410,7 @@ on('watch',async()=>{
       return;
     }
     $('studyStatus').textContent='Checking detected fields against captured scenes…';
-    const result=await post('draft');
+    const result=await post('draft',{inventory:JSON.parse($('itemGrid').value.trim()||'null')});
     if(ticket===epoch) showStudy(result);
   } catch(e){$('studyStatus').textContent=e.message;}
   finally {$('watch').disabled=false;}
@@ -434,15 +434,16 @@ function showStudy(result) {
   $('samples').replaceChildren(...result.matches.map((i,k)=>new Option('Capture '+(k+1)+' / Scene '+(i+1),k)));
   $('meanings').replaceChildren();
   for(const [i,scene] of result.profile.scenes.entries()) for(const rule of scene.hud??[]) {
-    if(rule.role!=='counter' && !rule.visual) continue;
+    if(rule.role!=='counter' && !rule.visual && !rule.items) continue;
     const evidence=result.reports[i].meanings?.find(m=>m.x===rule.x && m.y===rule.y);
     const label=document.createElement('label'),select=document.createElement('select');
-    const choices=rule.role==='gauge'?['meter','health','ammo','armor','fuel']:
+    const choices=rule.items?['inventory']:rule.role==='gauge'?['meter','health','ammo','armor','fuel']:
       rule.role==='icons'?(rule.meaning==='inventory'?['inventory']:['lives','health','ammo']):
       ['number','score','health','ammo','lives','timer','tries','sequence'];
     for(const option of choices)
       select.add(new Option(option,option));
-    select.value=rule.meaning??'number';
+    select.value=rule.items?'inventory':rule.meaning??'number';
+    select.disabled=!!rule.items;
     select.onchange=()=>{
       if(select.value==='number') delete rule.meaning;
       else rule.meaning=select.value;
@@ -452,7 +453,7 @@ function showStudy(result) {
       rule.role==='icons'?rule.visual.count+' repeated slots':evidence?.reason;
     label.append('Scene '+(i+1)+' · '+rule.x+','+rule.y+' ',select,' '+(hint??'Review label'));
     $('meanings').append(label,document.createElement('br'));
-    const v=rule.visual;
+    const v=rule.visual??rule.items;
     if(!v?.names) continue;
     const refresh=()=>{$('rules').textContent=JSON.stringify(result.profile,null,2);};
     for(const [j,key] of v.tiles.entries()) {
@@ -467,7 +468,7 @@ function showStudy(result) {
         ctx.fillRect(k%rule.length,Math.floor(k/rule.length),1,1);
       }
       input.value=v.names[j];
-      input.maxLength=12;
+      input.maxLength=rule.items?32:12;
       input.setAttribute('aria-label','Item '+(j+1)+' name');
       input.oninput=()=>{v.names[j]=input.value;refresh();};
       $('meanings').append(icon,input,document.createElement('br'));
@@ -512,8 +513,9 @@ on('recall',async()=>{
 on('accept',()=>{
   const result=candidate;
   for(const scene of result.profile.scenes) for(const rule of scene.hud??[]) {
-    const names=rule.visual?.names;
-    if(names && (names.some(n=>!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,11}$/.test(n) || n!==n.trim()) ||
+    const names=rule.visual?.names??rule.items?.names;
+    const valid=rule.items?/^[a-z][a-z0-9 ._-]{1,31}$/i:/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,11}$/;
+    if(names && (names.some(n=>!valid.test(n) || n!==n.trim()) ||
         new Set(names.map(n=>n.toLowerCase())).size!==names.length))
       throw Error('Use unique item names starting with a letter or digit. Use letters, digits, spaces, dots, underscores or dashes.');
   }

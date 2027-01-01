@@ -42,3 +42,20 @@ export function inventoryHud(rule,reading,history) {
   ids.forEach((id,i)=>{if(id>=0) add('SLOT '+(i+1),names[id]);});
   return out;
 }
+
+export function textPack(frame) {
+  const rows=[],seen=new Set();
+  let heading=false;
+  for(let y=0;y<frame.height;y++) {
+    const line=Buffer.from(frame.bytes.subarray(y*frame.width,(y+1)*frame.width)).toString('latin1').trim();
+    if(/^Inventory(?:$|:)/i.test(line)) {heading=true;continue;}
+    if(!heading) continue;
+    const m=/^([a-zA-Z]) - ([ -~]{1,65})$/.exec(line);
+    if(!m) continue;
+    if(seen.has(m[1]) || rows.length>=16) return [];
+    seen.add(m[1]);
+    const weapon=m[2].endsWith(' (weapon)');
+    rows.push({role:'inventory',label:weapon?'WEAPON '+m[1]:'ITEM '+m[1],value:m[2].replace(/ \(weapon\)$/,'')});
+  }
+  return rows.length>=2?rows:[];
+}

@@ -1,5 +1,5 @@
-import {inventoryHud} from './inventory.js';
-import {visualSpec,readVisual} from './visual-hud.js';
+import {inventoryHud,textPack} from './inventory.js';
+import {visualSpec,readVisual,itemSpec,readItems} from './visual-hud.js';
 import {captions,captionVisible} from './counter-caption.js';
 import {temporalReading} from './temporal.js';
 import {proportionalSpec,readProportional} from './proportional.js';
@@ -14,6 +14,8 @@ export function validateHud(items,mode,width,height) {
   check(Array.isArray(items) && items.length>0 && items.length<=8);
   const text=mode==='text';
   return Array.from(items,item=>{
+    if(text && item?.role==='pack' && Object.keys(item).length===1) return {role:'pack'};
+    if(!text && item?.role==='items') return itemSpec(item,width,height);
     if(!text && ['icons','gauge'].includes(item?.role)) return visualSpec(item,width,height);
     if(!text && item?.role==='slot') {
       const {x,y,length,slots}=item;
@@ -95,6 +97,8 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
   const result=[];
   for(const rule of rules) {
     const {role,x,y,length,prefix,fill,empty,font,adaptive}=rule;
+    if(role==='pack') {result.push(...textPack(frame));continue;}
+    if(rule.items) {result.push(...readItems(frame,rule));continue;}
     if(rule.visual) {
       const reading=readVisual(frame,rule);
       if(rule.visual.names) result.push(...inventoryHud(rule,reading,history));

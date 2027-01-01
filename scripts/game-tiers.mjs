@@ -28,9 +28,9 @@ export function verifyGameTiers(samples) {
       return text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').replace(/\s+/g,' ');
     }
     try {
-      for(const [f,panel,expected] of samples) {
+      for(const [f,panel,expected,textPattern] of samples) {
         if(caps.kittyGraphics && (f.font || f.indices)) verifyKitty(wire,display,f);
-        else assert.match(paint(f),f.indices?/[▀▄█▌▐]/:/New start|SCORE/);
+        else assert.match(paint(f),f.indices?/[▀▄█▌▐]/:textPattern??/New start|SCORE/);
         assert.match(paint(panel),expected);
       }
       console.log(name,samples.length,'frames and panels verified');
