@@ -99,11 +99,11 @@ export async function run(workerData,port) {
     pending = [];
   }
   function initialize(){
-    if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame:compactFrame(frame)}),workerData.includeFont);
+    if (video) display=installVideo(vm,workerData.fps,frame=>port.postMessage({frame:compactFrame(frame)}),workerData.includeFont,workerData.paddedVesa);
     if (idleKeys && !checkpoint?.legacySystem) installKeyIdle(vm.v86.cpu,()=>display.quiet());
     if (sound) disposeAudio=installAudio(vm,pcm=>{
       if (audioPending<4) { audioPending++; port.postMessage({audio:pcm}); }
-    });
+    },undefined,workerData.dacOnly);
     if (apiChannel) installDoorApi(vm,apiChannel);
     if (workerData.paceSerial) pacing=paceSerial(vm.v86,undefined,workerData.lowMemory);
     if (workerData.overlayMoves) accelerateOverlayMoves(vm.v86.cpu);

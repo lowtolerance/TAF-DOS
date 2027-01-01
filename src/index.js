@@ -23,7 +23,7 @@ export function startTafDos({
   directory, virtualDisk, checkpoint, network, drops={}, command, nodeFiles, shared=false, onPhase, tempDrive=false, resourceDir,
   lowMemory=false, fossil=false, maintenance=false, warmBoot=false, files=100, buffers=20,
   idleHalt, xms=false, calibratePit=false, overlayMoves=false, paceSerial=false, maintenanceReads=false,
-  cwd='', before=[], memsize=16, doorApi, apiDriver='com', display='serial', fps=15, includeFont=false, onFrame, sound=false, onAudio,
+  cwd='', before=[], memsize=16, doorApi, apiDriver='com', display='serial', fps=15, includeFont=false, paddedVesa=false, dacOnly=false, baselineWasm=false, onFrame, sound=false, onAudio,
   idleKeys,
 }, onData=()=>{}) {
   // Defaulted callers may resume the original driverless D9-D13 image.
@@ -38,7 +38,7 @@ export function startTafDos({
   if ((!video && display!=='serial') || (video && typeof onFrame!=='function') ||
       (sound && typeof onAudio!=='function') || (maintenance && (video || sound || doorApi)) || (idleKeys===true && !video))
     throw Error('Invalid DOS device profile');
-  const switches=[includeFont,idleKeys,maintenanceReads,sound,warmBoot,fossil,maintenance,tempDrive,lowMemory,shared,xms,calibratePit,overlayMoves,paceSerial];
+  const switches=[includeFont,paddedVesa,dacOnly,baselineWasm,idleKeys,maintenanceReads,sound,warmBoot,fossil,maintenance,tempDrive,lowMemory,shared,xms,calibratePit,overlayMoves,paceSerial];
   if (typeof directory!=='string' || !directory.trim() || !Array.isArray(before) ||
       typeof cwd!=='string' || typeof command!=='string' || !command.trim() ||
       before.some(s=>typeof s!=='string') || !switches.every(b=>typeof b==='boolean') ||
@@ -67,7 +67,7 @@ export function startTafDos({
       }
     });
     worker = fork(new URL('./guest.js',import.meta.url),[],{
-      serialization:'advanced',execArgv:lowMemory?['--liftoff-only']:[],env:process.env.TZ ? {TZ:process.env.TZ} : {},stdio:['ignore',process.env.TAF_DOS_PROFILE==='1'?'inherit':'ignore','inherit','ipc'],
+      serialization:'advanced',execArgv:lowMemory||baselineWasm?['--liftoff-only']:[],env:process.env.TZ ? {TZ:process.env.TZ} : {},stdio:['ignore',process.env.TAF_DOS_PROFILE==='1'?'inherit':'ignore','inherit','ipc'],
     });
   } catch (e) { link?.close(); lock?.release(); throw e; }
   function send(m) {
@@ -76,7 +76,7 @@ export function startTafDos({
   let error = 'TAF-DOS stopped unexpectedly', ok = false, saving = false, killed = false, blocked = false, early207 = false;
   const done = new Promise(resolve => {
     const launch=entries=>send({
-      launch:true, network:link?.profile, virtualDisk:lock?.profile, checkpoint, apiEnabled:!!doorApi, apiDriver, idleKeys, video, fps, includeFont, sound, profile:process.env.TAF_DOS_PROFILE==='1', files:entries, fossil, tempDrive, resourceDir,
+      launch:true, network:link?.profile, virtualDisk:lock?.profile, checkpoint, apiEnabled:!!doorApi, apiDriver, idleKeys, video, fps, includeFont, paddedVesa, dacOnly, sound, profile:process.env.TAF_DOS_PROFILE==='1', files:entries, fossil, tempDrive, resourceDir,
       lowMemory, maintenance, warmBoot, handles:files, buffers, idleHalt, legacyHalt, xms, calibratePit,
       overlayMoves, paceSerial, maintenanceReads, shared, directory, drops, command, nodeFiles, cwd, before, memsize,
     });

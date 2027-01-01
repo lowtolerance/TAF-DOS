@@ -81,8 +81,8 @@ export function inputFor(vm) {
   return {key,pointer,release};
 }
 
-export function installVideo(vm,fps,emit,includeFont=false) {
-  const capture=captureVga(vm,includeFont), input=inputFor(vm), pad=gamePort(vm.v86.cpu);
+export function installVideo(vm,fps,emit,includeFont=false,paddedVesa=false) {
+  const capture=captureVga(vm,includeFont,paddedVesa), input=inputFor(vm), pad=gamePort(vm.v86.cpu);
   let pending=false, timer, acknowledged, changed=performance.now(), settle=300;
   function inspect() {
     const frame=capture.current();

@@ -66,7 +66,7 @@ function installDac(vm,sb,listen,replace,wake) {
 
 // Install only after v86 has loaded or restored its clean checkpoint.
 // The monotonic clock is injectable for deterministic port/timing tests.
-export function installAudio(vm,onPcm,now=()=>performance.now()) {
+export function installAudio(vm,onPcm,now=()=>performance.now(),dacOnly=false) {
   const {io,devices:{pit,sb16}}=vm.v86.cpu;
   const undo=[];
   function listen(event,fn) {
@@ -142,7 +142,7 @@ export function installAudio(vm,onPcm,now=()=>performance.now()) {
     let due=Math.min(Math.floor(elapsed),3*FRAME);
     while (due>0) {
       const count=Math.min(FRAME-used,due);
-      if (increment) for (let i=used;i<used+count;i++) {
+      if (!dacOnly && increment) for (let i=used;i<used+count;i++) {
         mix[i]+=phase<0.5 ? 0.15 : -0.15;
         phase+=increment;
         if (phase>=1) phase--;
@@ -151,6 +151,7 @@ export function installAudio(vm,onPcm,now=()=>performance.now()) {
       const music=master*volume(0x34);
       opl.mix(mix,used,count,music);
       midi.mix(mix,used,count,music);
+      if (dacOnly) mix.fill(0,used,used+count);
       dac.mix(mix,used,count,master*volume(0x32));
       used+=count;
       due-=count;

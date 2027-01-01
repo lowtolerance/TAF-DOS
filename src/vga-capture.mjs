@@ -80,7 +80,7 @@ function graphicsFrame(width,height,bpp,layout) {
     ...(bpp<=8 ? {indices:Buffer.alloc(n),palette:Buffer.alloc(768)} : {})};
 }
 
-export function captureVga(vm,includeFont=false) {
+export function captureVga(vm,includeFont=false,paddedVesa=false) {
   const screen=vm.screen_adapter, vga=vm.v86?.cpu?.devices?.vga;
   if (!screen || vga?.screen!==screen || !vga.pixel_buffer || !vga.vga256_palette ||
       !vga.plane2 || typeof vga.screen_fill_buffer!=='function' ||
@@ -161,6 +161,19 @@ export function captureVga(vm,includeFont=false) {
     if (!previous) vga.complete_redraw();
     vga.screen_fill_buffer();
     const {rgba,indices,palette}=frame;
+    if(paddedVesa && kind==="svga" && w===640 && h===480 && bpp===8) {
+      const offset=vga.svga_offset,ram=vga.svga_memory;
+      if(offset<0 || offset+479*1024+640>ram.length)return null;
+      paletteFor(vga,palette);
+      for(let y=0;y<h;y++){
+        const start=offset+y*1024;
+        indices.set(ram.subarray(start,start+w),y*w);
+      }
+      for(let i=0;i<indices.length;i++){
+        const p=indices[i]*3;
+        rgba[4*i]=palette[p];rgba[4*i+1]=palette[p+1];rgba[4*i+2]=palette[p+2];rgba[4*i+3]=255;
+      }
+    }
     if (indices) {
       if (previous?.indices.equals(indices) && previous.palette.equals(palette)) return null;
       previous={indices:Buffer.from(indices),palette:Buffer.from(palette)};

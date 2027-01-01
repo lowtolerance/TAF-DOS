@@ -1,3 +1,4 @@
+import {flight} from './flight.mjs';
 import {arcade} from './arcade.mjs';
 // Isolated, short-lived Signal Run demo. Bring your own ssh2 and RBI.
 // One authorized address, ephemeral host key and no shell or filesystem access.
@@ -32,7 +33,7 @@ const server=new ssh2.Server({hostKeys:[pair.private]},(client,info)=>{
     if(busy) return reject();
     busy=claimed=true;
     accept().on('pty',ok=>ok?.()).once('shell',ok=>{
-      try {if(process.argv[6]) arcade(ok(),rbi,process.argv[6]);else play(ok(),rbi,title=>console.log(Date.now(),title));}
+      try {if(['WING','VERTIGO'].includes(process.argv[6])) flight(ok(),rbi,process.argv[6]);else if(process.argv[6]) arcade(ok(),rbi,process.argv[6]);else play(ok(),rbi,title=>console.log(Date.now(),title));}
       catch {client.end();}
     });
   }));

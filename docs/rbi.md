@@ -79,3 +79,5 @@ For Relay's rbi-internet harness enable RBI_STATE and disable RBI_CHECK
 because that flag expects a different game's binary pad record. Compare
 the leading JSON crc in state_hex to pixel_crc32 on every painted row.
 See [the measured routes](relay-checks.md).
+
+See [D45](flight.md) for Wing and Vertigo with digital Sound Blaster effects.

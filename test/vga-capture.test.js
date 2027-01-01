@@ -6,7 +6,7 @@ import { captureVga } from '../src/vga-capture.mjs';
 
 // Device-level tests use the installed v86 WASM and VGA implementation.
 // No guest instructions run here. FreeDOS guest probes live in video.test.js.
-async function device(t) {
+async function device(t,padded=false) {
   const vm=new V86({
     wasm_path:fileURLToPath(new URL('v86.wasm',import.meta.resolve('v86'))),
     memory_size:8*1024**2, vga_memory_size:8*1024**2, autostart:false,
@@ -15,7 +15,7 @@ async function device(t) {
   });
   await new Promise(resolve=>vm.add_listener('emulator-loaded',resolve));
   const vga=vm.v86.cpu.devices.vga;
-  const capture=captureVga(vm);
+  const capture=captureVga(vm,false,padded);
   t.after(async()=>{ capture.dispose(); await vm.destroy(); });
   capture.start();
   for (let i=0;i<256;i++) vga.vga256_palette[i]=i*0x010101;
@@ -222,4 +222,17 @@ test('reject unbounded geometry and incompatible emulators before capture',async
   const {vga}=await device(t);
   for (const size of [[4096,256,4096,256],[640,480,640,1e8],[640,480,NaN,1]])
     assert.throws(()=>vga.set_size_graphical(...size,8),/geometry/);
+});
+
+test('opt-in Allegro pitch ignores 384 padding bytes per row',async t=>{
+  const {vga,capture}=await device(t,true);
+  setVbe(vga,1,640);setVbe(vga,2,480);setVbe(vga,3,8);setVbe(vga,4,1);
+  vga.svga_memory[640]=19;
+  vga.svga_memory[1024]=21;
+  vga.svga_memory[479*1024+639]=240;
+  const f=capture.read();
+  assert.equal(f.indices[640],21);
+  assert.equal(f.indices.at(-1),240);
+  assert.ok(!f.indices.includes(19));
+  exact(f);
 });
