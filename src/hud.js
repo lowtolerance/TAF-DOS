@@ -3,9 +3,9 @@ import {proportionalSpec,readProportional} from './proportional.js';
 import {fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
 // D20 runtime. All coordinates and role assignments come from the reviewed
 // package. No inference, provider, host callbacks or cross-frame state.
-export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu']);
-const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU'];
-const numeric=role=>roles.indexOf(role)<7;
+export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax']);
+const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP'];
+const numeric=role=>roles.indexOf(role)<7 || role==='healthMax';
 function check(ok) {if(!ok) throw Error('Invalid HUD binding');}
 export function validateHud(items,mode,width,height) {
   check(Array.isArray(items) && items.length>0 && items.length<=8);

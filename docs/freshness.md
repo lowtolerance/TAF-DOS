@@ -1,5 +1,7 @@
 # D28 · Preventing stale hidden readings
 
+D29 adds a separate [current-evidence mode](confirmation.md) for unmodified apps. The revision requirement below still applies when filling an unreadable field.
+
 After [designer setup](designer.md#start-locally), run `npm run designer -- --change`.
 Check ANSI 16 first. Change Watch displays 24 rounds. Press Enter once.
 The guest changes the count to 54 and covers the first digit. Only the 4

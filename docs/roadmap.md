@@ -22,6 +22,7 @@
 | D26 | [Variable-length HUDs and obscured glyphs](veil.md) | Experimental |
 | D27 | [Multi-frame HUD recognition](temporal.md) | Experimental |
 | D28 | [Freshness checks for hidden readings](freshness.md) | Experimental |
+| D29 | [Multi-frame OCR for unmodified apps](confirmation.md) | Experimental |
 
 ## D16 goals
 

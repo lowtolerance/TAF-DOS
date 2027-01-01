@@ -9,14 +9,14 @@ function check(ok) {if(!ok) throw Error('Invalid proportional OCR settings');}
 
 export function proportionalSpec(input) {
   check(input && Object.getPrototypeOf(input)===Object.prototype &&
-    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined','overlap','tile','kerning','count','covers','copy','frames','revision'].includes(k)));
+    Object.keys(input).every(k=>['inks','h','threshold','space','glyphs','joined','overlap','tile','kerning','count','covers','copy','frames','revision','confirm'].includes(k)));
   const {inks,h,threshold=95,space=0,glyphs}=input;
   check(Array.isArray(inks) && integer(inks.length,1,8) &&
     new Set(inks).size===inks.length && Array.from(inks).every(i=>integer(i,0,255)));
   check(integer(h,1,32) && integer(threshold,75,100) && integer(space,0,64));
   const spec={inks:[...inks],h,threshold,space};
   if(input.joined!==undefined) {check(typeof input.joined==='boolean');spec.joined=input.joined;}
-  if(['kerning','count','covers','copy','frames','revision'].some(k=>Object.hasOwn(input,k))) {
+  if(['kerning','count','covers','copy','frames','revision','confirm'].some(k=>Object.hasOwn(input,k))) {
     const {kerning,count,covers,copy}=input;
     if(covers!==undefined) {
       check(Array.isArray(covers) && integer(covers.length,1,8) &&
@@ -25,8 +25,12 @@ export function proportionalSpec(input) {
       spec.covers=[...covers];
     }
     if(input.frames!==undefined) {
-      check(covers && integer(input.frames,2,8));
+      check((covers || input.confirm===true) && integer(input.frames,2,8));
       spec.frames=input.frames;
+    }
+    if(input.confirm!==undefined) {
+      check(input.confirm===true && spec.frames && input.revision===undefined);
+      spec.confirm=true;
     }
     if(input.revision!==undefined) {
       const {revision}=input;

@@ -9,7 +9,7 @@ const strips=Array.from(canvases,c=>{
   c.after(el);
   return el;
 });
-for(const role of ['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu'])
+for(const role of ['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax'])
   $('role').add(new Option(role,role));
 const coords=['x','y','w','h'];
 let frame,values,profile,index=0,revision=0,selection=0,drag,requestId,proposal;
@@ -190,14 +190,15 @@ function loadFrame(next) {
     if(m.enhancement?.scenes.some(s=>s.hud?.some(a=>a.adaptive))) {
       $('proportional').checked=true;
       const bindings=m.enhancement.scenes.flatMap(s=>s.hud??[]).filter(a=>a.adaptive);
-      const selected=bindings.find(a=>a.role===$('role').value)??bindings[0];
+      const selected=bindings.find(a=>a.adaptive.confirm)??bindings.find(a=>a.role===$('role').value)??bindings[0];
       $('role').value=selected.role;
       const initial=selected.adaptive;
       $('joined').checked=!!initial.joined;
       $('overlap').value=initial.overlap??0;
       $('kerning').value=initial.kerning?.join(',')??'';
       $('glyphCount').value=String(initial.count??'');
-      $('ocrFrames').value=initial.revision?initial.frames:'';
+      $('ocrFrames').value=initial.revision||initial.confirm?initial.frames:'';
+      $('confirmFrames').checked=!!initial.confirm;
       $('revision').value=initial.revision?.join(',')??'';
       $('covers').value=initial.covers?.join(',')??'';
       $('fieldCopy').value=initial.copy?.join(',')??'';
@@ -304,17 +305,18 @@ async function bitmap(train) {
   const tile=$('tile').value.trim(),overlap=Number($('overlap').value);
   const range=$('kerning').value.trim(),count=$('glyphCount').value.trim();
   const frames=Number($('ocrFrames').value),revision=$('revision').value.trim();
-  if(proportional && !!frames!==!!revision)
-    throw Error('Set both OCR frames and the guest revision pair, or clear both for current-frame OCR.');
+  const confirm=$('confirmFrames').checked;
+  if(proportional && (confirm?(!frames || revision):!!frames!==!!revision))
+    throw Error('For unmodified apps, set OCR frames and clear revision. For guest revisions, set both fields.');
   const covers=$('covers').value.trim(),copy=$('fieldCopy').value.trim();
   const numbers=s=>s.split(',').map(n=>n.trim()?Number(n):null);
-  if(proportional && ((covers && !range) || ((copy || frames) && !covers)))
-    throw Error('Overlay indices need kerning and count. A duplicate or multi-frame OCR needs overlay indices.');
+  if(proportional && (((covers || frames) && !range) || ((copy || (frames && !confirm)) && !covers)))
+    throw Error('Use kerning and count for multi-frame OCR. Duplicates and guest revisions require overlay indices.');
   if(proportional && (range||count) && (!range || !count || tile || overlap ||
       $('joined').checked || Number($('gap').value)))
     throw Error('Enter kerning and count together. Clear tile, overlap, touching and word gap.');
   const adaptive={...(range?{kerning:numbers(range),count:count.includes(',')?numbers(count):Number(count),
-    ...(frames?{frames,revision:numbers(revision)}:{}),...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
+    ...(frames?(confirm?{frames,confirm:true}:{frames,revision:numbers(revision)}):{}),...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
     ...(tile?{tile:tile.split(',').map(s=>s.trim()?Number(s):null)}:{}),
     ...(overlap?{overlap}:{}),...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
     threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,

@@ -30,6 +30,9 @@ export function readKerned({indices,width,height},{x,y,length,adaptive},alphabet
     blocked.push(blocked[i]+b);
     sums.push(sums[i]+n);
   }
+  // A covered alternative must not disappear from consideration just
+  // because it hides more than half of a character. Run a separate
+  // feasibility check after the ordinary reader picks its best string.
   const table=Object.entries(alphabet).map(([ch,s])=>({ch,mask:Uint8Array.from(s,Number),w:s.length/h}));
   const seen=new Map();
   let best=null,runner=0,budget=500000;
@@ -98,6 +101,36 @@ export function readKerned({indices,width,height},{x,y,length,adaptive},alphabet
   if(budget<=0) return reject('Search limit');
   if(!best) return reject('Missing strokes');
   if(runner && best.hits-runner<2) return reject('Ambiguous reading');
+  if(adaptive.confirm && blocked[length]) {
+    const explored=new Set();
+    function alternative(start,value,previous,left,different) {
+      const key=[start,left,value.length,left?value.at(-1):'',different].join(',');
+      if(explored.has(key)) return false;
+      explored.add(key);
+      for(const {ch,mask,w} of table) {
+        if(--budget<=0) return true;
+        if(start+w>length || left>w) continue;
+        const next=value+ch,other=different || ch!==best.value[value.length];
+        let k=0;
+        for(let gap=Math.min(0,Math.max(min,1-w,left-w));gap<=Math.max(0,max);gap++) {
+          const stop=(w+Math.min(0,gap))*h;
+          for(;k<stop;k++) {
+            if(--budget<=0) return true;
+            const c=mask[k] || (k<left*h ? previous[previous.length-left*h+k] : 0);
+            if(c && row[start*h+k]!==255 && row[start*h+k]!==c) break;
+          }
+          if(k<stop) break;
+          const end=start+w+gap;
+          if(!gap && next.length>=least && (other || next.length!==best.value.length) &&
+            (!variable || sums[end]===sums[length])) return true;
+          if(next.length<most && gap>=min && gap<=max && end<length &&
+            alternative(end,next,mask,Math.max(0,-gap),other)) return true;
+        }
+      }
+      return false;
+    }
+    if(alternative(0,'',null,0,false)) return reject(budget<=0?'Search limit':'Ambiguous overlay');
+  }
   if(best.confidence<threshold) return reject('Below threshold',best.confidence);
   return {accepted:true,value:best.value,confidence:best.confidence};
 }

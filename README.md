@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D29** — [Multi-frame OCR for unmodified DOS apps](docs/confirmation.md). Try `npm run designer -- --confirm` with the original Surf Watch executable.
+
 **D28** — [Prevent stale hidden readings](docs/freshness.md). Try `npm run designer -- --change` for Change Watch.
 
 **D27** — [Multi-frame HUD recognition](docs/temporal.md). Try `npm run designer -- --blink` for Blink Watch.

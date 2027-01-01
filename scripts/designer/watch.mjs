@@ -16,6 +16,12 @@ export const tideScene={...watchScene,title:'Tide Watch',hud:[
 export const surfScene={...tideScene,title:'Surf Watch',hud:tideScene.hud.map(r=>({
   ...r,adaptive:{...r.adaptive,joined:true}
 }))};
+// Reuse Surf Watch without changing the guest or adding a revision marker.
+export const confirmScene={...surfScene,hud:[
+  {role:'healthMax',x:71,y:157,length:26,adaptive:{
+    inks:[230,231],h:14,kerning:[0,0],count:3,frames:5,confirm:true,threshold:100}},
+  {...surfScene.hud[0],x:35,length:26},...surfScene.hud.slice(1)
+]};
 // A two-tone alphabet preserves the distinction between otherwise
 // indistinguishable strokes on top of another ink color.
 const letters=Object.fromEntries(Object.entries(builtIn).filter(([c])=>/[A-Z]/.test(c)).map(([c,bits])=>{

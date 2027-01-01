@@ -165,6 +165,55 @@ try {
     console.log('D21 bitmap detection, labeled font training, export, fresh offline launch and HUD updates passed');
   });
   const tideFile=join(directory,'tide.tafdos');
+  const confirmFile=join(directory,'confirm.tafdos');
+  await check({veil:true},async p=>{
+    await p.click('#bitmap summary');
+    assert.equal(await p.inputValue('#kerning'),'0,2');
+    assert.equal(await p.inputValue('#glyphCount'),'5,7');
+    assert.equal(await p.inputValue('#covers'),'205');
+    await p.fill('#ocrFrames','5');
+    await p.check('#confirmFrames');
+    assert.match(await p.textContent('#guide'),/HP 100\/100/);
+    for(const [id,v] of Object.entries({x:35,y:157,w:86,h:14,inks:'230,231'})) {
+      await p.fill('#'+id,String(v));
+      await p.locator('#'+id).blur();
+    }
+    await p.click('#bindFont');
+    await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('Ambiguous overlay'));
+  });
+  await check({confirm:true},async p=>{
+    await p.click('#bitmap summary');
+    assert.equal(await p.inputValue('#role'),'healthMax');
+    assert.ok(await p.isChecked('#confirmFrames'));
+    assert.equal(await p.inputValue('#revision'),'');
+    await p.fill('#ocrFrames','4');
+    // Accept a single 98% observation for authoring this frozen crop.
+    for(const [id,v] of Object.entries({x:71,y:157,w:26,h:14,threshold:98})) {
+      await p.fill('#'+id,String(v));
+      await p.locator('#'+id).blur();
+    }
+    await p.click('#bindFont');
+    await p.waitForFunction(()=>document.querySelector('#fontInfo').textContent.includes('Bound healthMax'));
+    const download=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await download).saveAs(confirmFile);
+    const saved=inspectDosPackage(readFileSync(confirmFile)).manifest.enhancement.scenes[0].hud;
+    const spec=saved.find(r=>r.role==='healthMax').adaptive;
+    assert.equal(spec.frames,4);
+    assert.equal(spec.confirm,true);
+    assert.equal(spec.revision,undefined);
+  });
+  await check({file:confirmFile},async p=>{
+    assert.equal(await p.inputValue('#ocrFrames'),'4');
+    assert.equal(await p.inputValue('#revision'),'');
+    assert.ok(await p.isChecked('#confirmFrames'));
+    await p.check('#narrow');
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 019'));
+    assert.match(await p.textContent('#guide'),/MAX HP 100/);
+    assert.equal(await p.locator('figure canvas:nth-of-type(2):visible').count(),4);
+    console.log('D29 ambiguous overlay rejected, unmodified app export and offline relaunch passed');
+  });
   const veilFile=join(directory,'veil.tafdos');
   await check({veil:true},async p=>{
     await p.click('#bitmap summary');
