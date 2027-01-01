@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D31** — [Real-game profile checks](docs/games.md) for Row4, Zmiy and two unsupported launches.
+
 **D30** — [Automatic recognition profiles for third-party DOS programs](docs/automatic.md). Open a trusted standalone program with `npm run designer -- --program /path/to/APP.EXE` and select Auto study.
 
 **D29** — [Multi-frame OCR for unmodified DOS apps](docs/confirmation.md). Try `npm run designer -- --confirm` with the original Surf Watch executable.

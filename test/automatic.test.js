@@ -70,3 +70,14 @@ test('D30 standalone import excludes siblings and preserves executable on profil
     assert.throws(()=>programPackage(join(root,'PRIVATE.DAT')));
   } finally {rmSync(root,{force:true,recursive:true});}
 });
+
+test('D31 reject failed launches with or without a returned prompt',()=>{
+  for(const message of ['Error: no mouse detected!', 'Error: failed to load level data']) {
+    const f=text(0);
+    f.bytes.fill(32);
+    f.bytes.write(message);
+    if(message.includes('load')) f.bytes.write('C:\\>',40);
+    assert.throws(()=>automaticProfile([text(0),f]),/launch failed/);
+  }
+  assert.ok(automaticProfile([text(0)]).profile);
+});

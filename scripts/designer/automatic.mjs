@@ -52,6 +52,16 @@ export function automaticProfile(frames) {
   if(frames.length>16 || frames.some(f=>!plane(f) || plane(f).length!==f.width*f.height ||
     (f.mode==='graphics' && !plane(f).some(n=>n!==plane(f)[0]))))
     throw Error('Remove blank or unsupported captures and try again.');
+  // A failed launch can leave a perfectly stable error and DOS prompt.
+  for(const f of frames) if(f.mode==='text') {
+    const lines=[];
+    for(let y=0;y<f.height;y++) {
+      const line=Buffer.from(f.bytes.subarray(y*f.width,(y+1)*f.width)).toString('latin1').replaceAll('\0',' ').trim();
+      if(line) lines.push(line);
+    }
+    if(lines.length<=3 && /^(?:fatal )?error:\s*(?:no mouse detected|failed to load|cannot open|unable to load)\b/i.test(lines[0]))
+      throw Error('Application launch failed. Check required files and devices before studying the screen.');
+  }
   const result=generate(frames,{single:true});
   for(const [i,s] of result.profile.scenes.entries()) {
     const group=frames.filter((_,k)=>result.matches[k]===i);
