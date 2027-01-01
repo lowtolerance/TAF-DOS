@@ -1,6 +1,8 @@
 import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene,blinkScene,confirmScene} from './designer/watch.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {recognize} from './designer/recognize.mjs';
+import {automaticProfile,programPackage} from './designer/automatic.mjs';
+import {readDosFile} from '../src/floppy.js';
 import {generate} from './designer/generate.mjs';
 import {profilePackage} from '../src/package.js';
 import {demoPackages,patrol} from './catalog-demo.mjs';
@@ -10,7 +12,7 @@ import {contrastFrame,focusFrame} from '../src/enhancement.js';
 // Exercise a reviewed package update, guest video, bitmap retirement and
 // text fallback, followed by a normal installed game on the same terminal.
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {TerminalSession} from '@lowtolerance/taf/session';
@@ -105,6 +107,10 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
     assert.doesNotMatch(firstPass,/MAX HP/);
     assert.match(confirmed,/MAX HP~ 100/);
     assert.match(confirmed,/HP 019/);
+    const shell=draw(huds[21]);
+    assert.match(shell,/FreeCom version/i);
+    const detected=draw(huds[22]);
+    for(const field of ['HP 019/100','AMMO 08','PACK MAP']) assert.ok(detected.includes(field),detected);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -132,7 +138,7 @@ async function play(catalog,app,steps,api) {
       captured[label+'View']=view;
     }
     steps.shift();
-    guest.key(key);
+    for(const k of Array.isArray(key)?key:[key]) guest.key(k);
   }});
   const timer=setTimeout(()=>guest.kill(),30000);
   try {
@@ -273,9 +279,24 @@ try {
   assert.equal(changedHud.twoView.diagnostics.find(r=>r.role==='ammo').reason,'Value changed');
   const verified=await play(catalog,surf.upgrade({version:1,scenes:[confirmScene]}),readings());
   assert.equal(verified.twoView.hud.find(r=>r.role==='healthMax')?.temporal,true);
+  const inferred=automaticProfile([moving.one,moving.two]);
+  assert.equal(inferred.profile.scenes[0].hud.filter(r=>r.adaptive).length,3);
+  const recognized=await play(catalog,tide.upgrade(inferred.profile),readings());
+  // Extract the existing FreeCOM executable locally, without shipping it.
+  const shellPath=join(directory,'SHELL.COM');
+  writeFileSync(shellPath,readDosFile(readFileSync(new URL('../assets/boot.img',import.meta.url)),'COMMAND.COM'));
+  const original=programPackage(shellPath);
+  const shell=catalog.install(original,catalog.plan(original).reviewId);
+  const prompt=()=>[[f=>f.bytes?.includes('FreeCom version') && f.bytes.includes('C:\\>'),[...'exit','enter'],'prompt']];
+  const observed=await play(catalog,shell,prompt());
+  const generatedShell=automaticProfile([observed.prompt]).profile;
+  const profiled=profilePackage(original,generatedShell,'1.0.1');
+  const reopened=await play(catalog,catalog.install(profiled,catalog.plan(profiled).reviewId),prompt());
+  assert.match(reopened.promptView.plain,/FreeCom version/i);
+  console.log('D30 standalone FreeCOM profile and automatic graphical fields passed');
   const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two,dense.one,dense.two,free.one,free.two,masked.one,masked.two,combined.one,combined.two,changedHud.one,changedHud.two,verified.one,verified.two];
   const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40),hudCells(live.oneView,80),hudCells(live.twoView,40),
-    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40),hudCells(free.oneView,80),hudCells(free.twoView,40),hudCells(masked.oneView,80),hudCells(masked.twoView,40),hudCells(combined.oneView,80),hudCells(combined.twoView,40),hudCells(changedHud.oneView,80),hudCells(changedHud.twoView,40),hudCells(verified.oneView,80),hudCells(verified.twoView,40)];
+    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40),hudCells(free.oneView,80),hudCells(free.twoView,40),hudCells(masked.oneView,80),hudCells(masked.twoView,40),hudCells(combined.oneView,80),hudCells(combined.twoView,40),hudCells(changedHud.oneView,80),hudCells(changedHud.twoView,40),hudCells(verified.oneView,80),hudCells(verified.twoView,40),readerCells(reopened.promptView,40,14),hudCells(recognized.twoView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],

@@ -112,8 +112,8 @@ function analyze(group,others,n) {
   return {scene,count,bounds,stable:data.length-count};
 }
 
-export function generate(frames) {
-  if(frames.length<2 || frames.length>16) throw Error('Collect 2 to 16 captures');
+export function generate(frames,{single=false}={}) {
+  if(frames.length<(single?1:2) || frames.length>16) throw Error('Collect 2 to 16 captures');
   const groups=[];
   for (const f of frames) {
     const group=groups.find(g=>g.every(other=>related(f,other)));

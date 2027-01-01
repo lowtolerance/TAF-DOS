@@ -1,3 +1,4 @@
+import {observer,automaticProfile,programPackage} from './designer/automatic.mjs';
 import {bindProportional,inferInks} from './designer/proportional.mjs';
 import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene,blinkScene,confirmScene} from './designer/watch.mjs';
 import {bindBitmap} from './designer/ocr.mjs';
@@ -19,15 +20,16 @@ import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
 import {assistant} from './designer/assist.mjs';
 
-export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,change,confirm,taf18,model}={}) {
+export async function launchDesigner({file,program,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,change,confirm,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
   const samples=[],recent=[];
+  const study=observer(samples);
   let frozenSequence=[];
   const token=randomUUID();
   const server=createServer(handle);
-  let initialDeadline;
+  let initialDeadline,lastChange;
   let guest,latest,frozen,serial=0,origin,bytes,manifest,error,timer;
   async function close() {
     clearTimeout(timer);
@@ -40,7 +42,8 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
     rmSync(root,{recursive:true,force:true,maxRetries:5});
   }
   try {
-    if (ocr || adaptive || joined || storm || drift || veil || blink || change || confirm) {
+    if(program) bytes=programPackage(program);
+    else if (ocr || adaptive || joined || storm || drift || veil || blink || change || confirm) {
       if(confirm) adaptive='joined';
       else if(change) adaptive='change';
       else if(blink) adaptive='blink';
@@ -72,7 +75,12 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
     const catalog=createDosCatalog({root:join(root,'catalog')});
     const app=catalog.install(bytes,catalog.plan(bytes).reviewId);
     guest=catalog.launch(manifest.id,{expected:app.sha256,onFrame:f=>{
+      const plane=f.mode==='text'?f.bytes:f.indices;
+      if(!latest || f.mode!==latest.mode || f.width!==latest.width || f.height!==latest.height ||
+         !plane || Buffer.compare(plane,latest.bytes??latest.indices??Buffer.alloc(0))!==0)
+        lastChange=performance.now();
       latest=f;
+      study.observe(f);
       const time=performance.now();
       if(!f.indices || f.indices.length>1048576) recent.length=0;
       else {
@@ -113,6 +121,10 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
       }
       const data=JSON.parse(Buffer.concat(chunks).toString());
       switch (req.url) {
+        case '/begin':
+          study.cancel();
+          samples.length=0;
+          return send({ok:true});
         case '/capture': {
           if (!latest || (probe && !latest.indices)) return send({waiting:!error,error});
           // Imported apps can show BIOS and shell frames before the first
@@ -120,6 +132,13 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
           if (!frozen && manifest.enhancement && !error) {
             initialDeadline??=performance.now()+3500;
             if (performance.now()<initialDeadline && !describeFrame(latest,manifest.enhancement))
+              return send({waiting:true});
+          }
+          if(!frozen && !manifest.enhancement && (program || file) && !error) {
+            const now=performance.now();
+            initialDeadline??=now+3500;
+            if(now<initialDeadline && (now-lastChange<350 ||
+              (latest.mode==='text' && !latest.bytes.some(b=>b>32 && b<127))))
               return send({waiting:true});
           }
           const result=capture(latest);
@@ -137,6 +156,13 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
       }
       if (!frozen || data.serial!==serial) throw Error('Capture again before editing');
       switch(req.url) {
+        case '/watch':
+          study.start(latest);
+          return send({count:samples.length});
+        case '/finish':
+          study.stop();
+          return send({count:samples.length});
+        case '/draft': return send(automaticProfile(samples));
         case '/collect': {
           if (samples.length>=16 || samples.reduce((n,f)=>n+f.width*f.height,0)+frozen.width*frozen.height>8388608)
             throw Error('Capture limit reached. Remove a sample first.');
@@ -148,6 +174,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
           samples.pop();
           return send({count:samples.length});
         case '/clear':
+          study.cancel();
           samples.length=0;
           return send({count:0});
         case '/adaptive': return send(bindProportional(frozen,data,frozenSequence));
@@ -173,7 +200,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},confirm:{type:'boolean'},change:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
+  const {values}=parseArgs({options:{program:{type:'string'},file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},confirm:{type:'boolean'},change:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
     taf18:{type:'string'},model:{type:'string'}}});
   const studio=await launchDesigner(values);
   console.log('Open this private address locally. Ctrl+C closes the designer.\n'+studio.url);

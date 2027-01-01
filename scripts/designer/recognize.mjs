@@ -7,7 +7,8 @@ const names={hp:'health',health:'health',life:'health',armor:'armor',armour:'arm
   ammo:'ammo',ammunition:'ammo',score:'score',fuel:'fuel',mp:'mana',mana:'mana',
   inventory:'inventory',items:'inventory',pack:'inventory',dialogue:'dialogue',says:'dialogue',menu:'menu'};
 const pattern=new RegExp('\\b('+Object.keys(names).join('|')+')\\s*[:=]\\s*','gi');
-function textBindings(f) {
+const spaced=/\b(hp|health|life|armor|armour|ammo|ammunition|score|fuel|mp|mana)\b\s+(?=\d)/gi;
+function textBindings(f,automatic) {
   const items=[];
   for(let y=0;y<f.height && items.length<8;y++) {
     const row=Array.from(f.bytes.subarray(y*f.width,(y+1)*f.width),b=>b>=32&&b<=126?String.fromCharCode(b):' ').join('');
@@ -16,6 +17,8 @@ function textBindings(f) {
       return f.width;
     }
     const matches=[...row.matchAll(pattern)];
+    if(automatic) matches.push(...row.matchAll(spaced));
+    matches.sort((a,b)=>a.index-b.index);
     for(const [i,m] of matches.entries()) {
       const role=names[m[1].toLowerCase()],x=m.index+m[0].length;
       if(x>=f.width) continue;
@@ -66,7 +69,7 @@ function indexedBindings(f) {
   return items;
 }
 
-export function recognize(f) {
-  const rules=f.mode==='text'?textBindings(f):[...detectBitmap(f),...indexedBindings(f)].slice(0,8);
+export function recognize(f,automatic=false) {
+  const rules=f.mode==='text'?textBindings(f,automatic):[...detectBitmap(f),...indexedBindings(f)].slice(0,8);
   return rules.length?validateHud(rules,f.mode,f.width,f.height):[];
 }

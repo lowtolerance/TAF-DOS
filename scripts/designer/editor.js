@@ -380,9 +380,39 @@ function discard() {
   $('studyStatus').textContent='No proposal applied. The editor keeps your current draft.';
 }
 on('discard',discard);
+let watching=false;
+function studyControls(active,count) {
+  watching=active;
+  $('watch').textContent=active?'Finish & generate':'Auto study';
+  $('autoKeep').checked=false;
+  $('count').textContent=count+' / 16 captures';
+  $('collect').disabled=$('autoKeep').disabled=active;
+  $('pop').disabled=active || !count;
+  $('clear').disabled=!active && !count;
+  $('generate').disabled=active || count<2;
+}
+on('watch',async()=>{
+  discard();
+  const ticket=epoch;
+  $('watch').disabled=true;
+  try {
+    const {count}=await post(watching?'finish':'watch');
+    if(ticket!==epoch) return;
+    studyControls(!watching,count);
+    if(watching) {
+      $('studyStatus').textContent='Observing locally. Navigate normally, then finish. Clear cancels and removes samples.';
+      return;
+    }
+    $('studyStatus').textContent='Checking detected fields against captured scenes…';
+    const result=await post('draft');
+    if(ticket===epoch) showStudy(result);
+  } catch(e){$('studyStatus').textContent=e.message;}
+  finally {$('watch').disabled=false;}
+});
 for (const op of ['collect','pop','clear']) on(op,async()=>{
   try {
     const {count}=await post(op);
+    if(op==='clear') studyControls(false,0);
     if (op==='clear' || count===16) $('autoKeep').checked=false;
     discard();
     $('count').textContent=count+' / 16 captures';
@@ -401,6 +431,7 @@ function showStudy(result) {
     const ids=result.matches.flatMap((v,k)=>v===i?[k+1]:[]).join(', ');
     return (i+1)+'. '+scene.title+'  ·  captures '+ids+'  ·  '+scene.anchors.length+' anchors  ·  '+
       (r.samples===1?'Single sample, verify stability':r.stable+' stable / '+r.count+' changed')+
+      (r.fields?'  ·  '+(r.fields.join(', ')||'No verified HUD fields'):'')+
       (r.bounds?'  ·  change at '+r.bounds.x+','+r.bounds.y+' ('+r.bounds.w+' × '+r.bounds.h+')':'');
   }).join('\n');
   $('studyStatus').textContent='Each capture matched one rule. Check the proposed text for private values. Previews use your current draft until acceptance.';
@@ -430,4 +461,4 @@ on('accept',()=>{
   loadFrame(frame);
   $('studyStatus').textContent='Proposal applied to this draft. Undo restores the previous profile. Export separately after review.';
 });
-post('clear').then(grab).catch(e=>status(e.message));
+post('begin').then(grab).catch(e=>status(e.message));

@@ -1,13 +1,14 @@
 import {createHash} from "node:crypto";
 // Optional integration check with TAF 1.7, a 1.8 checkout and Playwright.
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {launchDesigner} from './designer.mjs';
 import {assistant} from './designer/assist.mjs';
-import {inspectDosPackage} from '../src/package.js';
+import {readDosFile} from '../src/floppy.js';
+import {inspectDosPackage,unpackDosPackage} from '../src/package.js';
 import {demoPackages} from './catalog-demo.mjs';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
@@ -34,6 +35,44 @@ async function check(options,fn) {
 }
 
 try {
+  const program=join(directory,'SHELL.COM');
+  const shell=readDosFile(readFileSync(new URL('../assets/boot.img',import.meta.url)),'COMMAND.COM');
+  writeFileSync(program,shell);
+  const exportedShell=join(directory,'shell.tafdos');
+  await check({program},async p=>{
+    assert.match(await p.textContent('#guide'),/FreeCom version/);
+    await p.click('#watch');
+    await p.waitForFunction(()=>document.querySelector('#watch').textContent.includes('Finish'));
+    await p.click('#watch');
+    await p.waitForSelector('#report:visible');
+    assert.match(await p.textContent('#report'),/Single sample/);
+    await p.click('#accept');
+    const dl=p.waitForEvent('download');
+    await p.click('#pack');
+    await (await dl).saveAs(exportedShell);
+    const result=unpackDosPackage(readFileSync(exportedShell));
+    assert.equal(result.entries.length,1);
+    assert.deepEqual(result.entries[0].data,shell);
+    assert.equal(result.manifest.enhancement.scenes.length,1);
+  });
+  await check({file:exportedShell},async p=>{
+    assert.match(await p.textContent('#guide'),/FreeCom version/);
+    console.log('D30 direct FreeCOM import, automatic study, unchanged export and relaunch passed');
+  });
+  await check({adaptive:true},async p=>{
+    await p.click('#watch');
+    await p.waitForFunction(()=>document.querySelector('#watch').textContent.includes('Finish'));
+    await p.fill('#key','enter');await p.click('#send');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 019/100'));
+    await p.click('#watch');
+    await p.waitForSelector('#report:visible');
+    const profile=JSON.parse(await p.textContent('#rules'));
+    assert.equal(profile.scenes[0].hud.filter(r=>r.adaptive).length,3);
+    assert.equal(await p.locator('#samples option').count(),2);
+    await p.click('#accept');
+    await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('PACK MAP'));
+    console.log('D30 automatic multi-screen proportional HUD discovery passed');
+  });
   const file=join(directory,'changed.tafdos');
   await check({taf18},async p=>{
     await p.fill('#desc','Weather advisory');

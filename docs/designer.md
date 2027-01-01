@@ -1,5 +1,7 @@
 # D18 · Profile designer
 
+For automatic capture and recognition of an existing application, see [Auto study](automatic.md).
+
 For counters drawn as pixels, see [D21 bitmap font recognition](ocr.md).
 
 See [D20 HUDs](hud.md) for role detection, manual binding, the examples and optional role suggestions.

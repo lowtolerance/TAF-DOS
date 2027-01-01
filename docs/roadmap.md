@@ -23,6 +23,7 @@
 | D27 | [Multi-frame HUD recognition](temporal.md) | Experimental |
 | D28 | [Freshness checks for hidden readings](freshness.md) | Experimental |
 | D29 | [Multi-frame OCR for unmodified apps](confirmation.md) | Experimental |
+| D30 | [Automatic recognition profile generation](automatic.md) | Experimental |
 
 ## D16 goals
 
