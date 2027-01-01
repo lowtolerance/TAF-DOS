@@ -1,4 +1,4 @@
-import {iconRows} from './icons.mjs';
+import {iconRows,learnInventory} from './icons.mjs';
 import {inferMeaning} from './semantics.mjs';
 import {learnCounters,counters,readShapes} from './numbers.mjs';
 import {detectSlots} from './slots.mjs';
@@ -117,7 +117,8 @@ export function automaticProfile(frames) {
           r.y>=bar.y && r.y<bar.y+bar.visual.thickness && r.length===bar.length);
         if(at>=0) proposals.splice(at,1);
       }
-      proposals.push(...rows,...bars);
+      proposals.unshift(...rows.filter(r=>r.meaning==='inventory' && learnInventory(r,group)));
+      proposals.push(...rows.filter(r=>r.meaning!=='inventory'),...bars);
       const learned=learnCounters(group);
       result.reports[i].meanings=learned.map(r=>{
         const {reason,...binding}=inferMeaning(group,r,clocks.get(frames)??new WeakMap());
@@ -149,11 +150,14 @@ export function automaticProfile(frames) {
       const candidate={scenes:[{...s,hud:[rule]}]};
       if(group.every((f,j)=>{
         const hud=describeFrame(f,candidate)?.hud;
+        if(rule.visual?.names) return hud?.[0]?.label==='PACK';
         if(rule!==slots?.rule) return hud?.length===1;
         const expected=slots.selected[j];
         return expected ? hud?.[0]?.value===String(expected) : hud?.length===0;
       })) {seen.add(id);kept.push(rule);}
     }
+    if(kept.some(r=>r.visual?.names) && group[0].palette)
+      result.reports[i].palette=Array.from(group[0].palette);
     if(kept.length) s.hud=kept;
     else delete s.hud;
     result.reports[i].fields=kept.map(r=>r.role);

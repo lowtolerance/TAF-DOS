@@ -19,7 +19,7 @@ have permission to distribute them.
 
 Shape labels are suggestions. A repeated heart may mean lives instead of
 health. Use the proposal dropdown to correct it. A gauge can be labeled
-as health, ammunition, armor, fuel or a generic level. Inventory reports
+as health, ammunition, armor, fuel or a generic level. For named items and changes, see [D36 Auto study](inventory.md). The original D35 inventory rule reports
 occupancy only. It does not identify items. The designer infers these
 rules locally. No runtime model, game memory or game-specific coordinates
 are required.

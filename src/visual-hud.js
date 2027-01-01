@@ -1,3 +1,4 @@
+import {normalizeSlot} from './inventory.js';
 // Bounded indexed regions only. A partial match never supplies a count.
 function check(ok) {if(!ok) throw Error('Invalid visual HUD binding');}
 const byte=v=>Number.isInteger(v)&&v>=0&&v<=255;
@@ -19,7 +20,7 @@ export function visualSpec(item,width,height) {
   const {h,step,count,paper,empty,tiles}=v;
   const pack=meaning==='inventory';
   check(role==='icons' && ['health','ammo','lives','inventory'].includes(meaning) &&
-    Object.keys(v).every(k=>['h','step','count','paper','empty','tiles'].includes(k)) &&
+    Object.keys(v).every(k=>['h','step','count','paper','empty','tiles'].includes(k) || (pack && ['names','highlight','weapon'].includes(k))) &&
     [h,step,count].every(Number.isInteger) && byte(paper) &&
     length>=3 && length<=32 && h>=4 && h<=32 && step>length && step<=48 &&
     count>=2 && count<=16 && x+(count-1)*step+length<=width && y+h<=height);
@@ -28,7 +29,26 @@ export function visualSpec(item,width,height) {
   check(valid(empty) && (pack?empty!==blank:empty===blank) &&
     Array.isArray(tiles) && tiles.length>=1 && tiles.length<=(pack?16:1) &&
     Array.from(tiles).every(t=>valid(t)&&t!==empty&&t!==blank));
-  return {role,x,y,length,meaning,visual:{h,step,count,paper,empty,tiles:[...tiles]}};
+  const visual={h,step,count,paper,empty,tiles:[...tiles]};
+  const {names,highlight,weapon}=v;
+  if(names!==undefined || highlight!==undefined || weapon!==undefined) {
+    const border=parseInt(empty.slice(0,2),16);
+    check(pack && Array.isArray(names) && names.length===tiles.length &&
+      Array.from(names).every(n=>typeof n==='string' && /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,11}$/.test(n) && n===n.trim()) &&
+      new Set(names.map(n=>n.toLowerCase())).size===names.length &&
+      new Set(tiles).size===tiles.length &&
+      [empty,...tiles].every(t=>normalizeSlot(t,length,border)?.key===t));
+    visual.names=[...names];
+    if(highlight!==undefined) {
+      check(byte(highlight) && highlight!==border && highlight!==paper);
+      visual.highlight=highlight;
+    }
+    if(weapon!==undefined) {
+      check(typeof weapon==='boolean' && highlight!==undefined);
+      visual.weapon=weapon;
+    }
+  }
+  return {role,x,y,length,meaning,visual};
 }
 
 export function tile(f,x,y,w,h) {
@@ -67,9 +87,33 @@ export function readVisual(f,rule) {
   // Some VGA games shift the complete status row during a page flip.
   for(const dy of pack?[0]:[0,1,-1,2,-2]) {
     if(y+dy<0 || y+dy+h>f.height) continue;
-    let n=0,ok=true;
+    let n=0,ok=true,active=-1;
+    const ids=[],border=parseInt(empty.slice(0,2),16);
     for(let i=0;i<count;i++) {
-      const key=tile(f,x+i*step,y+dy,length,h);
+      let key=tile(f,x+i*step,y+dy,length,h);
+      if(rule.visual.names) {
+        const slot=normalizeSlot(key,length,border);
+        if(!slot) return;
+        if(slot.color!==border) {
+          if(slot.color!==rule.visual.highlight || active!==-1 || slot.key===empty ||
+              !visible(f,slot.color,border) || !visible(f,slot.color,paper)) return;
+          active=i;
+        }
+        key=slot.key;
+        // A palette transition can collapse distinct indexed identities.
+        const id=tiles.indexOf(key);
+        if(f.palette) {
+          const pixels=Buffer.from(key,'hex');
+          for(const other of tiles) {
+            if(other===key) continue;
+            const ref=Buffer.from(other,'hex');
+            if(!pixels.some((c,j)=>visible(f,c,ref[j]))) return;
+          }
+        }
+        ids.push(id);
+        if(key!==empty && !Buffer.from(key,'hex').some((c,j)=>
+          visible(f,c,parseInt(empty.slice(j*2,j*2+2),16)))) return;
+      }
       if(key===empty) continue;
       if(!tiles.includes(key) || (!pack && i!==n) ||
           !Buffer.from(key,'hex').some(c=>visible(f,c,paper))) {ok=false;break;}
@@ -80,7 +124,12 @@ export function readVisual(f,rule) {
       if(next+length<=f.width) {
         const extra=tile(f,next,y+dy,length,h);
         if(tiles.includes(extra) || (pack && extra===empty)) return;
+        if(rule.visual.names) {
+          const slot=normalizeSlot(extra,length,border);
+          if(slot && (slot.color===border || slot.color===rule.visual.highlight)) return;
+        }
       }
+      if(rule.visual.names) return {value:n+'/'+count,ids,active};
       return {value:pack?n+'/'+count:String(n)};
     }
   }

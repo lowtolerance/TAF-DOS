@@ -452,6 +452,34 @@ function showStudy(result) {
       rule.role==='icons'?rule.visual.count+' repeated slots':evidence?.reason;
     label.append('Scene '+(i+1)+' · '+rule.x+','+rule.y+' ',select,' '+(hint??'Review label'));
     $('meanings').append(label,document.createElement('br'));
+    const v=rule.visual;
+    if(!v?.names) continue;
+    const refresh=()=>{$('rules').textContent=JSON.stringify(result.profile,null,2);};
+    for(const [j,key] of v.tiles.entries()) {
+      const icon=document.createElement('canvas'),input=document.createElement('input');
+      const palette=result.reports[i].palette;
+      icon.width=rule.length;
+      icon.height=v.h;
+      const ctx=icon.getContext('2d');
+      for(let k=0;k<key.length/2;k++) {
+        const c=parseInt(key.slice(2*k,2*k+2),16);
+        ctx.fillStyle='rgb('+(palette?palette.slice(c*3,c*3+3):[c,c,c]).join(',')+')';
+        ctx.fillRect(k%rule.length,Math.floor(k/rule.length),1,1);
+      }
+      input.value=v.names[j];
+      input.maxLength=12;
+      input.setAttribute('aria-label','Item '+(j+1)+' name');
+      input.oninput=()=>{v.names[j]=input.value;refresh();};
+      $('meanings').append(icon,input,document.createElement('br'));
+    }
+    if(v.highlight!==undefined) {
+      const confirm=document.createElement('label'),box=document.createElement('input');
+      box.type='checkbox';
+      box.checked=v.weapon===true;
+      box.onchange=()=>{v.weapon=box.checked;refresh();};
+      confirm.append(box,' Highlight means equipped weapon');
+      $('meanings').append(confirm);
+    }
   }
   $('report').textContent=result.reports.map((r,i)=>{
     const scene=result.profile.scenes[i];
@@ -483,6 +511,12 @@ on('recall',async()=>{
 });
 on('accept',()=>{
   const result=candidate;
+  for(const scene of result.profile.scenes) for(const rule of scene.hud??[]) {
+    const names=rule.visual?.names;
+    if(names && (names.some(n=>!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,11}$/.test(n) || n!==n.trim()) ||
+        new Set(names.map(n=>n.toLowerCase())).size!==names.length))
+      throw Error('Use unique item names starting with a letter or digit. Use letters, digits, spaces, dots, underscores or dashes.');
+  }
   remember();
   profile=result.profile;
   index=0;

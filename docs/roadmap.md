@@ -29,6 +29,7 @@
 | D33 | [Automatic digit learning and numerical HUD checks](numbers.md) | Experimental |
 | D34 | [Semantic labels for learned numbers](semantics.md) | Experimental |
 | D35 | [Icon rows, inventory and gauges](visual-hud.md) | Experimental |
+| D36 | [Named items, equipped weapons, pickups and swaps](inventory.md) | Experimental |
 
 ## D16 goals
 

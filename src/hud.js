@@ -1,3 +1,4 @@
+import {inventoryHud} from './inventory.js';
 import {visualSpec,readVisual} from './visual-hud.js';
 import {captions,captionVisible} from './counter-caption.js';
 import {temporalReading} from './temporal.js';
@@ -96,7 +97,8 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
     const {role,x,y,length,prefix,fill,empty,font,adaptive}=rule;
     if(rule.visual) {
       const reading=readVisual(frame,rule);
-      if(reading) result.push({role:rule.meaning,label:labels[roles.indexOf(rule.meaning)],...reading});
+      if(rule.visual.names) result.push(...inventoryHud(rule,reading,history));
+      else if(reading) result.push({role:rule.meaning,label:labels[roles.indexOf(rule.meaning)],...reading});
       continue;
     }
     if(rule.slots) {

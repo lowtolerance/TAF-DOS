@@ -1,3 +1,4 @@
+import {normalizeSlot} from '../../src/inventory.js';
 import {tile} from '../../src/visual-hud.js';
 
 // Search the top and bottom HUD bands for separated components on a
@@ -86,4 +87,29 @@ export function iconRows(f,bars=[]) {
     if(rules.length===4) break;
   }
   return rules;
+}
+
+
+// Pool artwork across captures, including full packs without a blank slot.
+export function learnInventory(rule,frames) {
+  const {visual:v,x,y,length:w}=rule;
+  const border=parseInt(v.empty.slice(0,2),16),items=new Set(),colors=new Set();
+  for(const f of frames) {
+    let marked=false;
+    for(let i=0;i<v.count;i++) {
+      const slot=normalizeSlot(tile(f,x+i*v.step,y,w,v.h),w,border);
+      if(!slot) return false;
+      if(slot.color!==border) {
+        if(marked || slot.color===v.paper || slot.key===v.empty) return false;
+        marked=true;
+        colors.add(slot.color);
+      }
+      if(slot.key!==v.empty) items.add(slot.key);
+    }
+  }
+  if(colors.size>1 || !items.size || items.size>16) return false;
+  v.tiles=[...items];
+  v.names=v.tiles.map((_,i)=>'Item '+(i+1));
+  if(colors.size) v.highlight=[...colors][0];
+  return true;
 }

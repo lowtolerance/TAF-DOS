@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D36** — [Learn inventory items and track weapon changes](docs/inventory.md). Review icons, name items and confirm the equipped marker in Auto study.
+
 **D35** — [Graphical icons, inventory occupancy and gauges](docs/visual-hud.md). Learn status indicators even when the application prints no numbers.
 
 **D34** — [Review automatic HUD labels](docs/semantics.md). The designer explains each proposed label and lets you correct it before export.
