@@ -1,5 +1,5 @@
 import {bindProportional,inferInks} from './designer/proportional.mjs';
-import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene} from './designer/watch.mjs';
+import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene,blinkScene} from './designer/watch.mjs';
 import {bindBitmap} from './designer/ocr.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -19,11 +19,12 @@ import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
 import {assistant} from './designer/assist.mjs';
 
-export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,drift,veil,taf18,model}={}) {
+export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
-  const samples=[];
+  const samples=[],recent=[];
+  let frozenSequence=[];
   const token=randomUUID();
   const server=createServer(handle);
   let initialDeadline;
@@ -39,16 +40,17 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
     rmSync(root,{recursive:true,force:true,maxRetries:5});
   }
   try {
-    if (ocr || adaptive || joined || storm || drift || veil) {
-      if(veil) adaptive='veil';
+    if (ocr || adaptive || joined || storm || drift || veil || blink) {
+      if(blink) adaptive='blink';
+      else if(veil) adaptive='veil';
       else if(drift) adaptive='drift';
       else if(storm) adaptive='storm';
       else if(joined) adaptive='joined';
       writeFileSync(join(root,'WATCH.COM'),watch(adaptive));
       bytes=packDosPackage({directory:root,files:['WATCH.COM'],manifest:{
-        schema:1,id:veil?'lab.veil':drift?'lab.drift':storm?'lab.storm':joined?'lab.surf':adaptive?'lab.tide':'lab.watch',title:veil?'Veil Watch':drift?'Drift Watch':storm?'Storm Watch':joined?'Surf Watch':adaptive?'Tide Watch':'Coast Watch',description:'Read changing bitmap instruments.',
+        schema:1,id:blink?'lab.blink':veil?'lab.veil':drift?'lab.drift':storm?'lab.storm':joined?'lab.surf':adaptive?'lab.tide':'lab.watch',title:blink?'Blink Watch':veil?'Veil Watch':drift?'Drift Watch':storm?'Storm Watch':joined?'Surf Watch':adaptive?'Tide Watch':'Coast Watch',description:'Read changing bitmap instruments.',
         author:'TAF-DOS',version:'1.0.0',entry:'WATCH.COM',display:'vga',storage:'scratch',
-        enhancement:{version:1,scenes:[veil?veilScene:drift?driftScene:storm?stormScene:joined?surfScene:adaptive?tideScene:watchScene]}}});
+        enhancement:{version:1,scenes:[blink?blinkScene:veil?veilScene:drift?driftScene:storm?stormScene:joined?surfScene:adaptive?tideScene:watchScene]}}});
     } else if (probe) {
       writeFileSync(join(root,'VIDEO.COM'),beacon(hud));
       bytes=packDosPackage({directory:root,files:['VIDEO.COM'],manifest:{
@@ -69,6 +71,12 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
     const app=catalog.install(bytes,catalog.plan(bytes).reviewId);
     guest=catalog.launch(manifest.id,{expected:app.sha256,onFrame:f=>{
       latest=f;
+      const time=performance.now();
+      if(!f.indices || f.indices.length>1048576) recent.length=0;
+      else {
+        while(recent.length && (recent.length>=8 || time-recent[0].time>=750)) recent.shift();
+        recent.push({time,frame:{mode:f.mode,width:f.width,height:f.height,indices:new Uint8Array(f.indices)}});
+      }
     }});
     guest.done.then(e=>{error=e?'Guest stopped':'DOS program exited';});
     timer=setTimeout(()=>guest.kill(),30*60*1000);
@@ -115,6 +123,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
           const result=capture(latest);
           ai?.clear();
           frozen=latest;
+          frozenSequence=recent.slice();
           return send({...result,serial:++serial,manifest,ai:!!ai,error});
         }
         case '/key':
@@ -139,7 +148,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
         case '/clear':
           samples.length=0;
           return send({count:0});
-        case '/adaptive': return send(bindProportional(frozen,data));
+        case '/adaptive': return send(bindProportional(frozen,data,frozenSequence));
         case '/inks': return send(inferInks(frozen,data.box,samples));
         case '/bitmap': return send(bindBitmap(frozen,data));
         case '/recognize': return send(recognize(frozen));
@@ -148,8 +157,9 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
           if (!Number.isInteger(data.index) || !samples[data.index]) throw Error('Sample unavailable');
           ai?.clear();
           frozen=samples[data.index];
+          frozenSequence=[];
           return send({...capture(frozen),serial:++serial,manifest,ai:!!ai,error});
-        case '/preview': return send(preview(frozen,data));
+        case '/preview': return send(preview(frozen,data,frozenSequence));
         case '/check': return send(validateEnhancement(data.profile));
         case '/inspect': if (ai) return send(ai.inspect(frozen,data.box,data.role===true,data.transcribe===true)); break;
         case '/suggest': if (ai) return send(await ai.suggest(data.id)); break;
@@ -161,7 +171,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
+  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
     taf18:{type:'string'},model:{type:'string'}}});
   const studio=await launchDesigner(values);
   console.log('Open this private address locally. Ctrl+C closes the designer.\n'+studio.url);

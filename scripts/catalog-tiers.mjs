@@ -1,4 +1,4 @@
-import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene} from './designer/watch.mjs';
+import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene,blinkScene} from './designer/watch.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {recognize} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
@@ -93,6 +93,10 @@ function present(name,caps,{image,report,game,reader,zoom,imageView,generated,hu
     for(const part of ['HP 100/100','AMMO 7','PACK OIL']) assert.ok(veilFirst.includes(part),veilFirst);
     for(const part of ['HP 9/100','AMMO 24','PACK ROPE']) assert.ok(veilLast.includes(part),veilLast);
     assert.doesNotMatch(veilLast,/100\/100|PACK OIL/);
+    const blinkFirst=draw(huds[15]),blinkLast=draw(huds[16]);
+    assert.doesNotMatch(blinkFirst,/AMMO/);
+    assert.match(blinkLast,/AMMO~ 24/);
+    assert.match(blinkLast,/HP 9\/100/);
     const auto=draw(generated);
     assert.match(auto,/SAFE IN PORT/);
     assert.match(auto,/Play again/);
@@ -252,9 +256,12 @@ try {
     assert.equal(v.hud.length,3);
     assert.ok(v.hud[0].confidence<100);
   }
-  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two,dense.one,dense.two,free.one,free.two,masked.one,masked.two];
+  const blink=installDemo('blink',watch('blink'),blinkScene);
+  const combined=await play(catalog,blink.app,readings());
+  assert.equal(combined.twoView.hud.find(r=>r.role==='ammo')?.temporal,true);
+  const watchFrames=[live.one,live.two,moving.one,moving.two,joined.one,joined.two,dense.one,dense.two,free.one,free.two,masked.one,masked.two,combined.one,combined.two];
   const huds=[hudCells(result.highView,80),hudCells(result.lowView,40),hudCells(vgaView,40),hudCells(live.oneView,80),hudCells(live.twoView,40),
-    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40),hudCells(free.oneView,80),hudCells(free.twoView,40),hudCells(masked.oneView,80),hudCells(masked.twoView,40)];
+    hudCells(moving.oneView,80),hudCells(moving.twoView,40),hudCells(joined.oneView,80),hudCells(joined.twoView,40),hudCells(dense.oneView,80),hudCells(dense.twoView,40),hudCells(free.oneView,80),hudCells(free.twoView,40),hudCells(masked.oneView,80),hudCells(masked.twoView,40),hudCells(combined.oneView,80),hudCells(combined.twoView,40)];
   for (const [name,caps] of [
     ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
     ['Truecolor',makeCaps('modern')],

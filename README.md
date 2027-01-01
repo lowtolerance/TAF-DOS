@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D27** — [Multi-frame HUD recognition](docs/temporal.md). Try `npm run designer -- --blink` for Blink Watch.
+
 **D26** — [Variable-length HUDs and obscured glyphs](docs/veil.md). Try `npm run designer -- --veil` for Veil Watch.
 
 **D25** — [Variable kerning over nonrepeating scenery](docs/kerning.md). Try `npm run designer -- --drift` for Drift Watch.

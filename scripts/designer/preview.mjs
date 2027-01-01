@@ -1,5 +1,5 @@
 import {paintDosCells,pixelsFor} from '../../src/dos-render.mjs';
-import {contrastFrame,focusFrame,describeFrame,validateEnhancement} from '../../src/enhancement.js';
+import {contrastFrame,focusFrame,createFrameReader,describeFrame,validateEnhancement} from '../../src/enhancement.js';
 import {hudCells,readerCells} from '../catalog-ui.mjs';
 import {glyphs} from '../console-tty.js';
 import {makeCaps,PALETTE16,nearest16,colorSgr} from '@lowtolerance/taf/term/caps';
@@ -41,9 +41,13 @@ function bitmap(frame) {
   return {width,height,rgb:buf.toString('base64')};
 }
 
-export function preview(frame,{profile,mode='enhanced',narrow=false}) {
+export function preview(frame,{profile,mode='enhanced',narrow=false},sequence=[]) {
   const checked=profile?validateEnhancement(profile):null;
-  const view=describeFrame(frame,checked);
+  let view;
+  if(sequence.length && checked?.scenes.some(s=>s.hud?.some(r=>r.adaptive?.frames))) {
+    const read=createFrameReader(checked);
+    for(const sample of sequence) view=read(sample.frame,sample.time);
+  } else view=describeFrame(frame,checked);
   const zoom=mode==='original'?frame:focusFrame(frame,view);
   const cols=narrow?40:80, rows=narrow?14:25;
   const reading=mode==='reader' && view;

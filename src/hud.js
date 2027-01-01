@@ -1,3 +1,4 @@
+import {temporalReading} from './temporal.js';
 import {proportionalSpec,readProportional} from './proportional.js';
 import {fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
 // D20 runtime. All coordinates and role assignments come from the reviewed
@@ -47,14 +48,15 @@ export function validateHud(items,mode,width,height) {
   });
 }
 
-export function readHud(rules,frame,read,diagnostics=[]) {
+export function readHud(rules,frame,read,diagnostics=[],history) {
   const result=[];
   for(const rule of rules) {
     const {role,x,y,length,prefix,fill,empty,font,adaptive}=rule;
     let report,decoded;
     if(adaptive) {
-      const result=readProportional(frame,rule);
+      const result=history && adaptive.frames?temporalReading(history,frame,rule):readProportional(frame,rule);
       report={role,x,y,confidence:result.confidence,accepted:false,reason:result.reason??'Invalid value'};
+      if(result.temporal) Object.assign(report,{temporal:true,expires:result.expires});
       diagnostics.push(report);
       if(!result.accepted) continue;
       decoded=result.value;
@@ -87,7 +89,8 @@ export function readHud(rules,frame,read,diagnostics=[]) {
       }
     }
     if(report) {report.accepted=true;delete report.reason;}
-    result.push({role,...(report?{confidence:report.confidence}:{}),label:labels[roles.indexOf(role)],value,...(ratio!==undefined?{ratio}:{})});
+    result.push({role,...(report?{confidence:report.confidence}:{}),...(report?.temporal?{temporal:true,expires:report.expires}:{}),
+      label:labels[roles.indexOf(role)]+(report?.temporal?'~':''),value,...(ratio!==undefined?{ratio}:{})});
   }
   return result;
 }

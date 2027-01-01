@@ -171,6 +171,7 @@ try {
     assert.equal(await p.inputValue('#kerning'),'0,2');
     assert.equal(await p.inputValue('#glyphCount'),'5,7');
     assert.equal(await p.inputValue('#covers'),'205');
+    await p.fill('#ocrFrames','5');
     assert.match(await p.textContent('#guide'),/HP 100\/100/);
     for(const [id,v] of Object.entries({x:35,y:157,w:86,h:14,inks:'230,231'})) {
       await p.fill('#'+id,String(v));
@@ -183,8 +184,12 @@ try {
     const download=p.waitForEvent('download');
     await p.click('#pack');
     await (await download).saveAs(veilFile);
+    const saved=inspectDosPackage(readFileSync(veilFile)).manifest.enhancement.scenes[0].hud;
+    assert.equal(saved.find(r=>r.role==='health').adaptive.frames,5);
   });
   await check({file:veilFile},async p=>{
+    assert.equal(await p.inputValue('#ocrFrames'),'5');
+    console.log('D27 history window export and offline relaunch passed');
     await p.check('#narrow');
     await p.fill('#key','enter');await p.click('#send');
     await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('HP 9/100'));

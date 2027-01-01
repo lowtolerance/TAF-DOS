@@ -57,3 +57,5 @@ copies and trailing coverage. With FreeDOS provisioned, `node scripts/catalog-ti
 checks 80- and 40-column HUDs and decoded ANSI 16, ANSI 256, truecolor and
 Kitty output in memory. The browser suite rebinds health, exports the package
 and reopens it offline. These checks use the demo and synthetic cases.
+
+For brief moving obstructions, see [D27 multi-frame recognition](temporal.md).

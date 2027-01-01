@@ -153,7 +153,7 @@ function refresh() {
       $('pixel').textContent=result.tiers[3].rgb?'04　Kitty · RGB565':'04　Kitty · native text';
       $('guide').textContent=result.plain;
       $('scores').textContent=result.diagnostics.map(d=>d.role+' '+d.confidence+'%'+
-        (d.accepted?'':' · hidden ('+d.reason+')')).join('  /  ');
+        (d.temporal?' · multi-frame':'')+(d.accepted?'':' · hidden ('+d.reason+')')).join('  /  ');
       const match=result.plain?profile.scenes.findIndex(s=>s.title===result.plain.split('\n')[0] && s.description===result.plain.split('\n')[1]):-1;
       status(match<0?'No matching scene · showing original':match===index?'Matched · '+scene().title:'Earlier or different match · scene '+(match+1));
       $('pack').disabled=$('json').disabled=false;
@@ -189,11 +189,15 @@ function loadFrame(next) {
   if (!profile) {
     if(m.enhancement?.scenes.some(s=>s.hud?.some(a=>a.adaptive))) {
       $('proportional').checked=true;
-      const initial=m.enhancement.scenes.flatMap(s=>s.hud??[]).find(a=>a.adaptive).adaptive;
+      const bindings=m.enhancement.scenes.flatMap(s=>s.hud??[]).filter(a=>a.adaptive);
+      const selected=bindings.find(a=>a.role===$('role').value)??bindings[0];
+      $('role').value=selected.role;
+      const initial=selected.adaptive;
       $('joined').checked=!!initial.joined;
       $('overlap').value=initial.overlap??0;
       $('kerning').value=initial.kerning?.join(',')??'';
       $('glyphCount').value=String(initial.count??'');
+      $('ocrFrames').value=initial.frames??'';
       $('covers').value=initial.covers?.join(',')??'';
       $('fieldCopy').value=initial.copy?.join(',')??'';
       $('threshold').value=initial.threshold??95;
@@ -298,21 +302,22 @@ async function bitmap(train) {
   const proportional=$('proportional').checked;
   const tile=$('tile').value.trim(),overlap=Number($('overlap').value);
   const range=$('kerning').value.trim(),count=$('glyphCount').value.trim();
+  const frames=Number($('ocrFrames').value);
   const covers=$('covers').value.trim(),copy=$('fieldCopy').value.trim();
   const numbers=s=>s.split(',').map(n=>n.trim()?Number(n):null);
-  if(proportional && ((covers && !range) || (copy && !covers)))
-    throw Error('Overlay indices need kerning and count. A duplicate needs overlay indices.');
+  if(proportional && ((covers && !range) || ((copy || frames) && !covers)))
+    throw Error('Overlay indices need kerning and count. A duplicate or multi-frame OCR needs overlay indices.');
   if(proportional && (range||count) && (!range || !count || tile || overlap ||
       $('joined').checked || Number($('gap').value)))
     throw Error('Enter kerning and count together. Clear tile, overlap, touching and word gap.');
   const adaptive={...(range?{kerning:numbers(range),count:count.includes(',')?numbers(count):Number(count),
-    ...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
+    ...(frames?{frames}:{}),...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
     ...(tile?{tile:tile.split(',').map(s=>s.trim()?Number(s):null)}:{}),
     ...(overlap?{overlap}:{}),...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
     threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,
     glyphs:trained?.glyphs};
   const {rule,value,confidence}=await post(proportional?'adaptive':'bitmap',
-    {box,role:$('role').value,font,adaptive,sample});
+    {box,role:$('role').value,font,adaptive,sample,...(frames?{scene:scene()}:{})});
   if(id!==selection) return;
   if(train) {
     trained=rule.adaptive??rule.font;
@@ -320,9 +325,11 @@ async function bitmap(train) {
     $('sampleText').value='';
     return;
   }
-  const next=(scene().hud??[]).filter(a=>a.x!==box.x||a.y!==box.y);
-  if(next.length>=8) throw Error('Eight fields maximum.');
-  edit(s=>{s.hud=[...next,rule];});
+  const next=[...(scene().hud??[])];
+  const slot=next.findIndex(a=>a.x===box.x && a.y===box.y);
+  if(slot<0 && next.length>=8) throw Error('Eight fields maximum.');
+  next[slot<0?next.length:slot]=rule;
+  edit(s=>{s.hud=next;});
   $('fontInfo').textContent='Bound '+rule.role+' · '+value+(confidence===undefined?'':' · '+confidence+'%');
 }
 on('train',()=>bitmap(true));

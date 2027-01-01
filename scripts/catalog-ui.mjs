@@ -278,6 +278,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
   filter();
   const {promise:closed,resolve:finish}=Promise.withResolvers();
   const signals=['SIGHUP','SIGTERM','SIGINT'];
+  let expiry;
   let guest,latest,previous,closing=false,view,hideHud=false,reader=false,focus=false,scroll=0;
   const wasRaw=input.isRaw;
   function stop() { closing=true;guest?.kill();finish(); }
@@ -293,7 +294,16 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     if (updates) output.write(updates);
     previous=frame;
   }
+  function expireHud() {
+    clearTimeout(expiry);
+    if(!view?.hud) return;
+    const now=performance.now();
+    view.hud=view.hud.filter(r=>!r.temporal || r.expires>now);
+    const next=Math.min(...view.hud.filter(r=>r.temporal).map(r=>r.expires));
+    if(Number.isFinite(next)) expiry=setTimeout(()=>{expireHud();draw();},Math.ceil(next-now));
+  }
   function reset(notice) {
+    clearTimeout(expiry);
     guest=latest=view=null;
     hideHud=reader=focus=false;scroll=0;
     pan.manual=false;
@@ -313,6 +323,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
       guest=catalog.launch(item.manifest.id,{expected:item.sha256,onFrame:(f,next)=>{
         if (view?.title!==next?.title) scroll=0;
         view=next;
+        expireHud();
         latest=f;
         draw();
       }});
@@ -384,6 +395,7 @@ export async function browseCatalog(catalog,{input=process.stdin,output=process.
     draw();
     await closed;
   } finally {
+    clearTimeout(expiry);
     closing=true;
     for (const signal of signals) process.off(signal,stop);
     input.off('end',stop).off('error',stop).off('keypress',key).pause();

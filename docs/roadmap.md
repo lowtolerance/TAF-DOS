@@ -20,6 +20,7 @@
 | D24 | [Overlapping glyphs and dense tiled backgrounds](layers.md) | Experimental |
 | D25 | [Variable kerning over nonrepeating scenery](kerning.md) | Experimental |
 | D26 | [Variable-length HUDs and obscured glyphs](veil.md) | Experimental |
+| D27 | [Multi-frame HUD recognition](temporal.md) | Experimental |
 
 ## D16 goals
 

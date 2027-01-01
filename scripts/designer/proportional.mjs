@@ -1,3 +1,4 @@
+import {validateEnhancement,createFrameReader} from '../../src/enhancement.js';
 import {proportionalSpec,splitRow,readProportional} from '../../src/proportional.js';
 import {validateHud} from '../../src/hud.js';
 
@@ -27,7 +28,7 @@ export function inferInks(frame,box,samples) {
   return {inks};
 }
 
-export function bindProportional(frame,{box,role,adaptive,sample}) {
+export function bindProportional(frame,{box,role,adaptive,sample,scene},sequence=[]) {
   const {x,y,w,h}=rectangle(frame,box);
   check(adaptive && adaptive.h===h,'The selected height must match the alphabet.');
   if(sample) {
@@ -45,6 +46,13 @@ export function bindProportional(frame,{box,role,adaptive,sample}) {
   }
   const [rule]=validateHud([{role,x,y,length:w,adaptive}],'graphics',frame.width,frame.height);
   const result=readProportional(frame,rule);
+  if(!result.accepted && !sample && scene && adaptive.frames && sequence.length) {
+    const read=createFrameReader(validateEnhancement({version:1,scenes:[{...scene,hud:[rule]}]}));
+    let view;
+    for(const item of sequence) view=read(item.frame,item.time);
+    const row=view?.hud?.[0];
+    if(row?.temporal) return {rule,value:row.value,confidence:row.confidence,temporal:true};
+  }
   check(result.accepted,(result.reason||'No match')+' at '+result.confidence+'%. Check the selection.');
   return {rule,value:result.value,confidence:result.confidence};
 }

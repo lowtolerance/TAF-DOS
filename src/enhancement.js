@@ -74,9 +74,17 @@ export function validateEnhancement(profile) {
   })};
 }
 
-// Use the validated manifest. First matching scene wins. Never carry state
-// between frames, including when a modal screen replaces the application.
-export function describeFrame(frame,profile) {
+// Stateless by default. Each live reader owns a separate scene history.
+export function createFrameReader(profile) {
+  const history={fields:new Map(),scene:null,now:0};
+  return (frame,now=performance.now())=>{
+    if(now<history.now) history.fields.clear();
+    history.now=now;
+    return describeFrame(frame,profile,history);
+  };
+}
+
+export function describeFrame(frame,profile,history) {
   if (!profile) return null;
   const {width,height,mode,bytes,indices}=frame;
   const read=(x,y,n)=>Array.from(bytes.subarray(y*width+x,y*width+x+n),
@@ -84,6 +92,10 @@ export function describeFrame(frame,profile) {
   const s=profile.scenes.find(scene=>scene.mode===mode && scene.width===width &&
     scene.height===height && scene.anchors.every(({x,y,value})=>mode==='text' ?
       read(x,y,value.length)===value : indices?.[y*width+x]===value));
+  if(history && history.scene!==s) {
+    history.fields.clear();
+    history.scene=s;
+  }
   if (!s) return null;
   const {title,description,actions,focus}=s;
   const lines=s.lines.map(({x,y,length})=>read(x,y,length).trim()).filter(Boolean);
@@ -93,7 +105,7 @@ export function describeFrame(frame,profile) {
     lines.push(m.label+' '+Math.round(100*filled/m.length)+'%');
   }
   const diagnostics=[];
-  const hud=readHud(s.hud??[],frame,read,diagnostics);
+  const hud=readHud(s.hud??[],frame,read,diagnostics,history);
   const plain=[title,description,...hud.map(a=>a.label+" "+a.value),...lines,...actions.map(a=>'['+a.key+'] '+a.label)].join('\n');
   return {title,description,lines,actions,focus,colors:s.colors,plain,...(s.hud?{hud}:{}),...(diagnostics.length?{diagnostics}:{})};
 }

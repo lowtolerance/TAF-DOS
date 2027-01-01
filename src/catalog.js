@@ -1,4 +1,4 @@
-import {describeFrame} from './enhancement.js';
+import {createFrameReader} from './enhancement.js';
 // Trusted local catalog. A review names one immutable package and the exact
 // state it would replace. Only one small atomic rename changes visibility.
 import {createHash,randomUUID} from 'node:crypto';
@@ -241,9 +241,10 @@ export function createDosCatalog({root}={}) {
     const parts=entry.split('/'), command=parts.pop();
     const clean=()=>rmSync(directory,{recursive:true,force:true,maxRetries:4});
     try {
+      const describe=createFrameReader(manifest.enhancement);
       const guest=startTafDos({directory,command,cwd:parts.join('/'),display,xms,fossil,virtualDisk,
         onFrame:manifest.enhancement && typeof onFrame==="function" ?
-          frame=>onFrame(frame,describeFrame(frame,manifest.enhancement)) : onFrame,
+          frame=>onFrame(frame,describe(frame)) : onFrame,
         onPhase,fps,warmBoot,idleKeys,idleHalt,doorApi,apiDriver:doorApi?'sys':'com'},onData);
       guest.done=guest.done.finally(clean);
       return guest;

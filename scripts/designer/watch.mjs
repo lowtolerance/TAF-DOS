@@ -38,8 +38,11 @@ export const veilScene={...tideScene,title:'Veil Watch',hud:tideScene.hud.map((r
   ...r,x:r.x+1,adaptive:{...r.adaptive,kerning:[0,2],count:[[5,7],[1,3],[2,5]][i],
     covers:[205],threshold:85,...(i===1?{copy:[135,157]}:{}),...(i===2?{glyphs:letters}:{})}
 }))};
+export const blinkScene={...veilScene,title:'Blink Watch',hud:veilScene.hud.map(r=>r.role==='ammo'?
+  {...r,adaptive:{inks:[230,231],h:14,kerning:[0,2],count:2,covers:[205],frames:6}}:r)};
 function tidePanel(pixels,second,joined) {
-  const veil=joined==='veil';
+  const blink=joined==='blink';
+  const veil=joined==='veil'||blink;
   const drift=joined==='drift';
   let seed=second?7391:2137;
   function scenery() {
@@ -72,15 +75,17 @@ function tidePanel(pixels,second,joined) {
   if(veil) {
     draw(2,5,'HP',2);
     draw(35,5,second?'9/100':'100/100',2);
-    draw(135,5,second?'24':'7',2);
+    if(!blink) draw(135,5,second?'24':'7',2);
     draw(172,5,'A',2);
-    draw(195,5,second?'24':'7',2);
+    draw(195,5,blink||second?'24':'7',2);
     draw(242,8,'PACK',1);
     draw(273,8,second?'ROPE':'OIL',1);
     // An opaque bar interrupts health. A second overlay obscures an
     // entire ammo digit, which also appears on the left instrument.
     pixels.fill(205,10*320+35,10*320+53);
-    for(let y=5;y<19;y++) pixels.fill(205,y*320+195,y*320+205);
+    // Blink Watch alternately hides each digit. Neither frame is sufficient.
+    const cover=blink && !second ? 205 : 195;
+    for(let y=5;y<19;y++) pixels.fill(205,y*320+cover,y*320+cover+10);
     return;
   }
   draw(2,5,'HP',2);draw(35,5,second?'019/100':'081/100',2);
