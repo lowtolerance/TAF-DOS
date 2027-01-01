@@ -187,3 +187,29 @@ export function inspectDosPackage(bytes) {
   const {entries,...review}=unpackDosPackage(bytes);
   return review;
 }
+
+// Opt-in local repack. The original program and its data remain byte-identical.
+// JOYBIOS.COM is built from guest/joybios.S. CuteMouse is supplied locally.
+export function devicePackage(input,{mouse,joystick=false}={}) {
+  const {manifest,entries}=unpackDosPackage(input);
+  check(manifest.storage==='scratch' && manifest.display==='vga' && !manifest.grants.length &&
+    /^[A-Z0-9_-]{1,8}\.(COM|EXE)$/.test(manifest.entry),'expected a root VGA program without grants');
+  check(typeof joystick==='boolean' && (joystick || mouse),'select a device');
+  const commands=['@echo off'];
+  if(mouse) {
+    const data=Buffer.from(mouse);
+    check(digest(data)==='822cf550c9e19a22785722d2306aa08ede10ff20bfe931d5a81a15f77c5f363e','expected FreeDOS 1.4 CTMOUSE.EXE');
+    entries.push({path:'CTMOUSE.EXE',data});
+    commands.push('CTMOUSE.EXE /P');
+  }
+  if(joystick) {
+    entries.push({path:'JOYBIOS.COM',data:Buffer.from('uBU1zSGJHj8BjAZBAbodAbgVJc0huhcAuAAxzSGA/IR1HIP6AXcXVYnlg2YG/l2F0nUQUroBAuwk8Fow5M/qAAAAAFZXMfYx/7oBArkAAu7sqAN0ENDog9YA0OiD1wDi7zH2Mf+J8In7Mckx0l9ezw==','base64')});
+    commands.push('JOYBIOS.COM','echo Connect a joystick and press Enter','pause');
+  }
+  commands.push(manifest.entry,'');
+  entries.push({path:'DEVICES.BAT',data:Buffer.from(commands.join('\r\n'))});
+  entries.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  const size=entries.reduce((n,e)=>n+e.data.length,0);
+  check(entries.length<=maxFiles && size<=maxPayload,'device package too large');
+  return assemble(validateManifest({...manifest,entry:'DEVICES.BAT'}),entries,size);
+}

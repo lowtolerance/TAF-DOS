@@ -35,6 +35,12 @@ figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max
 <div class="row"><h2 id="app" class="grow">Starting FreeDOS…</h2><small id="size"></small><button id="capture">Capture</button></div>
 <canvas id="source" aria-label="Frozen DOS screen. Drag to select a region or enter coordinates below."></canvas>
 <div class="row" id="coords"><label>X <input type="number" id="x" value="0" min="0"></label><label>Y <input type="number" id="y" value="0" min="0"></label><label>W <input type="number" id="w" value="1" min="1"></label><label>H <input type="number" id="h" value="1" min="1"></label><small id="sample"></small></div>
+<details><summary>Guest mouse and joystick</summary>
+<div class="row"><label>X <input type="number" min="-255" max="255" value="0" id="dx"></label>
+<label>Y <input type="number" min="-255" max="255" value="0" id="dy"></label>
+<button id="moveMouse">Move mouse</button><button id="clickMouse">Left click</button></div>
+<div class="row"><button id="centerPad">Connect / center</button><button id="sweepPad">Sweep axes</button>
+<button id="pressPad">Button A</button></div></details>
 <div class="row"><small class="grow">Frozen view · DOS keeps running</small><input id="key" placeholder="2 or enter" aria-label="DOS key"><button id="send">Send key & capture</button></div>
 </article>
 <aside>

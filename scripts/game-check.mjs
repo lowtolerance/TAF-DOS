@@ -1,5 +1,5 @@
 import {automaticProfile,programPackage} from './designer/automatic.mjs';
-import {packDosPackage,profilePackage} from '../src/package.js';
+import {devicePackage,packDosPackage,profilePackage} from '../src/package.js';
 import {readerCells,hudCells} from './catalog-ui.mjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
@@ -25,9 +25,9 @@ const hashes={
 };
 const samples=[];
 async function exercise(catalog,app,name,replay) {
-  let latest,failure;
+  let latest;
   const guest=catalog.launch(app.manifest.id,{expected:app.sha256,warmBoot:true,
-    onFrame:(f,view)=>{latest={f,view};if(f.bytes && Buffer.from(f.bytes).includes('no mouse detected')) failure=latest;}});
+    onFrame:(f,view)=>{latest={f,view};}});
   async function until(predicate) {
     const end=Date.now()+15000;
     while(Date.now()<end) {
@@ -66,15 +66,52 @@ async function exercise(catalog,app,name,replay) {
         samples.push([f,hudCells(view,80),new RegExp('SCORE +'+score+'\\b')]);
       }
     } else if(name==='DOSDEF.COM') {
-      await until(f=>f.mode==='graphics');
-      await wait(3000);
-      assert.throws(()=>automaticProfile([latest.f]),/blank/);
-      console.log(name,'blocked at blank graphics frame');
+      await until(has('Connect a joystick'));
+      guest.gamepad({x:-1,y:-1});
+      await wait(150);
+      guest.key('enter');
+      const active=f=>f.indices && new Set(f.indices).size>=3;
+      await until(active);
+      for(const axis of [-1,1,-1,1,0]) {
+        guest.gamepad({x:axis,y:axis});
+        await wait(250);
+      }
+      // Hold A until the calibration screen clears, then release for the menu.
+      guest.gamepad({buttons:1});
+      await until(f=>f.indices && new Set(f.indices).size===1);
+      guest.gamepad({});
+      const menu=await until(f=>active(f) && f.indices[90*320+132]!==f.indices[0]);
+      guest.gamepad({buttons:1});
+      await wait(650);
+      guest.gamepad({});
+      const playing=f=>active(f) && !f.indices.subarray(88*320,96*320).some(v=>v!==f.indices[0]) &&
+        f.indices.subarray(98*320,103*320).some(v=>v!==f.indices[0]);
+      const start=await until(playing);
+      if(!replay) return [menu.f,start.f];
+      assert.ok(start.view);
+      guest.gamepad({x:1,buttons:1});
+      const moved=await until(f=>active(f) && f.indices.some((v,i)=>v!==start.f.indices[i]));
+      assert.ok(moved.view);
+      for(const {f,view} of [start,moved])
+        samples.push([f,readerCells(view,80,25),/Screen 1/]);
     } else {
-      await until(()=>failure);
-      const {f}=failure;
-      assert.throws(()=>automaticProfile([f]),/launch failed/);
-      console.log(name,'dependency error correctly rejected');
+      const board=f=>f.indices && new Set(f.indices).size>200;
+      await until(board);
+      await wait(500);
+      const before=latest.f;
+      guest.pointer({dx:18,dy:12});
+      await until(f=>board(f) && f.indices.some((v,i)=>v!==before.indices[i]));
+      const frames=[latest.f]; // Include the neutral toolbar before any selection.
+      for(const digit of (replay?[6,2,9]:[2,3,4,5,6,7,8,9,1])) {
+        guest.key(String(digit));
+        const {f,view}=await until(f=>board(f) && f.indices[(12+(digit-1)*20)*320+36]===15);
+        frames.push(f);
+        if(replay) {
+          assert.equal(view.hud.find(h=>h.role==='slot').value,String(digit));
+          samples.push([f,hudCells(view,80),new RegExp('SLOT +'+digit)]);
+        }
+      }
+      return frames;
     }
   } finally {guest.kill();await guest.done;}
 }
@@ -98,6 +135,8 @@ try {
         schema:1,id:'local.sudoku',entry:name,title:'Sudoku',author:'Local import',
         description:'Sudoku',version:'1.0.0',display:'vga',storage:'scratch'}});
     } else bytes=programPackage(path);
+    if(name==='DOSDEF.COM') bytes=devicePackage(bytes,{joystick:true});
+    if(name==='SUDOKU86.EXE') bytes=devicePackage(bytes,{mouse:readFileSync(join(dir,'CTMOUSE.EXE'))});
     const frames=await exercise(catalog,install(bytes),name,false);
     if(!frames) continue;
     const {profile}=automaticProfile(frames);
@@ -106,7 +145,7 @@ try {
   }
 } finally {rmSync(root,{recursive:true,force:true});}
 
-assert.equal(samples.length,4);
+assert.equal(samples.length,9);
 for(const [name,caps] of [
   ['ANSI16',makeCaps('ansi')],['ANSI256',makeCaps('modern',{color:256})],
   ['Truecolor',makeCaps('modern')],
@@ -129,8 +168,8 @@ for(const [name,caps] of [
   }
   try {
     for(const [f,panel,expected] of samples) {
-      if(caps.kittyGraphics && f.font) verifyKitty(wire,display,f);
-      else assert.match(paint(f),/New start|SCORE/);
+      if(caps.kittyGraphics && (f.font || f.indices)) verifyKitty(wire,display,f);
+      else assert.match(paint(f),f.indices?/[▀▄█▌▐]/:/New start|SCORE/);
       assert.match(paint(panel),expected);
     }
     console.log(name,samples.length,'frames and panels verified');

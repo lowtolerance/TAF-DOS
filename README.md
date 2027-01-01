@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D32** — [Mouse, joystick and changing graphical selections](docs/games.md). All four FreeDOS games now reach interactive screens.
+
 **D31** — [Real-game profile checks](docs/games.md) for Row4, Zmiy and two unsupported launches.
 
 **D30** — [Automatic recognition profiles for third-party DOS programs](docs/automatic.md). Open a trusted standalone program with `npm run designer -- --program /path/to/APP.EXE` and select Auto study.

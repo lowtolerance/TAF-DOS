@@ -13,14 +13,14 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {createDosCatalog,readDosPackage} from '../src/catalog.js';
-import {inspectDosPackage,profilePackage,packDosPackage} from '../src/package.js';
+import {devicePackage,inspectDosPackage,profilePackage,packDosPackage} from '../src/package.js';
 import {describeFrame,validateEnhancement} from '../src/enhancement.js';
 import {demoPackages,patrol} from './catalog-demo.mjs';
 import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
 import {assistant} from './designer/assist.mjs';
 
-export async function launchDesigner({file,program,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,change,confirm,taf18,model}={}) {
+export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,change,confirm,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
@@ -69,6 +69,7 @@ export async function launchDesigner({file,program,probe,hud,ocr,adaptive,joined
         enhancement:{version:1,scenes:[{mode:'text',width:80,height:25,title:'Night patrol',
           description:'Press 1 to advance the patrol.',anchors:[{x:2,y:0,value:'HARBOR PATROL'}]}]}}});
     } else bytes=file?readDosPackage(resolve(file)):demoPackages()[0].bytes;
+    if(mouse || joystick) bytes=devicePackage(bytes,{mouse:mouse?readFileSync(mouse):undefined,joystick});
     manifest=inspectDosPackage(bytes).manifest;
     if (manifest.display!=='vga'||manifest.storage!=='scratch'||manifest.grants.length)
       throw Error('Choose a trusted VGA scratch package without grants');
@@ -147,6 +148,28 @@ export async function launchDesigner({file,program,probe,hud,ocr,adaptive,joined
           frozenSequence=recent.slice();
           return send({...result,serial:++serial,manifest,ai:!!ai,error});
         }
+        case '/device': {
+          const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          const {dx,dy,id}=data;
+          if(id==='moveMouse' && [dx,dy].every(v=>Number.isInteger(v)&&Math.abs(v)<=255))
+            guest.pointer({dx,dy});
+          else if(id==='clickMouse') {
+            guest.pointer({left:true});
+            await pause(150);
+            guest.pointer({});
+          } else if(id==='centerPad') guest.gamepad({});
+          else if(id==='pressPad') {
+            guest.gamepad({buttons:1});
+            await pause(650);
+            guest.gamepad({});
+          } else if(id==='sweepPad') {
+            for(const axis of [-1,1,-1,1,0]) {
+              guest.gamepad({x:axis,y:axis});
+              await pause(250);
+            }
+          } else throw Error('Invalid device input');
+          return send({ok:true});
+        }
         case '/key':
           if (error) throw Error(error);
           if (typeof data.key!=='string'||!/^([ -~]|up|down|left|right|enter|escape|tab|backspace|f[1-9]|f1[0-2])$/.test(data.key))
@@ -200,7 +223,7 @@ export async function launchDesigner({file,program,probe,hud,ocr,adaptive,joined
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{program:{type:'string'},file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},confirm:{type:'boolean'},change:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
+  const {values}=parseArgs({options:{mouse:{type:'string'},joystick:{type:'boolean'},program:{type:'string'},file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},confirm:{type:'boolean'},change:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
     taf18:{type:'string'},model:{type:'string'}}});
   const studio=await launchDesigner(values);
   console.log('Open this private address locally. Ctrl+C closes the designer.\n'+studio.url);

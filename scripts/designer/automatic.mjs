@@ -1,3 +1,4 @@
+import {detectSlots} from './slots.mjs';
 // Passive observation in the local designer only. No input synthesis, no AI.
 import {basename,dirname,resolve} from 'node:path';
 import {packDosPackage} from '../../src/package.js';
@@ -65,8 +66,23 @@ export function automaticProfile(frames) {
   const result=generate(frames,{single:true});
   for(const [i,s] of result.profile.scenes.entries()) {
     const group=frames.filter((_,k)=>result.matches[k]===i);
+    let slots;
     const proposals=[...(s.hud??[])];
     if(s.mode==='graphics' && s.width*s.height<=1048576) {
+      // On sparse screens the normal grid can hit only the backdrop.
+      // Require a stable foreground witness across distinct samples.
+      if(group.length>1 && s.anchors.every(a=>a.value===s.anchors[0].value)) {
+        const bg=s.anchors[0].value, data=group[0].indices;
+        let common=0, witness=-1;
+        for(let j=0;j<data.length;j++) {
+          if(data[j]===bg) common++;
+          else if(witness<0 && group.every(f=>f.indices[j]===data[j])) witness=j;
+        }
+        if(common>data.length*.95 && witness>=0 && s.anchors.length<8)
+          s.anchors.push({x:witness%s.width,y:Math.floor(witness/s.width),value:data[witness]});
+      }
+      slots=detectSlots(group);
+      if(slots) proposals.unshift(slots.rule);
       const scans=group.map(findProportional);
       for(const r of scans[0]) {
         const matches=scans.map(scan=>scan.find(q=>q.role===r.role && q.x===r.x && q.y===r.y &&
@@ -85,7 +101,12 @@ export function automaticProfile(frames) {
       if(seen.has(id)) continue;
       seen.add(id);
       const candidate={scenes:[{...s,hud:[rule]}]};
-      if(group.every(f=>describeFrame(f,candidate)?.hud?.length===1)) kept.push(rule);
+      if(group.every((f,j)=>{
+        const hud=describeFrame(f,candidate)?.hud;
+        if(rule!==slots?.rule) return hud?.length===1;
+        const expected=slots.selected[j];
+        return expected ? hud?.[0]?.value===String(expected) : hud?.length===0;
+      })) kept.push(rule);
     }
     if(kept.length) s.hud=kept;
     else delete s.hud;

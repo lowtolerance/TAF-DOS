@@ -217,6 +217,11 @@ function loadFrame(next) {
   if(frame.error) $('app').textContent+=' · '+frame.error;
 }
 on('capture',grab);
+for(const id of ['moveMouse','clickMouse','centerPad','sweepPad','pressPad']) on(id,async()=>{
+  await post('device',{id,dx:Number($('dx').value),dy:Number($('dy').value)});
+  await new Promise(r=>setTimeout(r,350));
+  await grab();
+});
 on('send',async()=>{await post('key',{key:$('key').value});await new Promise(r=>setTimeout(r,350));await grab();});
 on('scene',()=>{index=Number($('scene').value);update();},'change');
 on('undo',()=>{[profile,index]=history.pop();update();});

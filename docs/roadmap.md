@@ -25,6 +25,7 @@
 | D29 | [Multi-frame OCR for unmodified apps](confirmation.md) | Experimental |
 | D30 | [Automatic recognition profile generation](automatic.md) | Experimental |
 | D31 | [Third-party game profile checks](games.md) | Experimental |
+| D32 | [Guest input drivers and changing graphical selections](games.md) | Experimental |
 
 ## D16 goals
 

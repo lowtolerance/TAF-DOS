@@ -3,15 +3,31 @@ import {proportionalSpec,readProportional} from './proportional.js';
 import {fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
 // D20 runtime. All coordinates and role assignments come from the reviewed
 // package. No inference, provider, host callbacks or cross-frame state.
-export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax']);
-const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP'];
+export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax','slot']);
+const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP','SLOT'];
 const numeric=role=>roles.indexOf(role)<7 || role==='healthMax';
 function check(ok) {if(!ok) throw Error('Invalid HUD binding');}
 export function validateHud(items,mode,width,height) {
   check(Array.isArray(items) && items.length>0 && items.length<=8);
   const text=mode==='text';
   return Array.from(items,item=>{
-    check(item && Object.getPrototypeOf(item)===Object.prototype && Object.keys(item).every(k=>
+    if(!text && item?.role==='slot') {
+      const {x,y,length,slots}=item;
+      check(Object.keys(item).every(k=>['x','y','length','role','slots'].includes(k)) &&
+        slots && Object.keys(slots).every(k=>['h','step','tiles'].includes(k)));
+      const {h,step,tiles}=slots;
+      check([x,y,length,h,step].every(Number.isInteger) && x>=0 && y>=0 &&
+        length>=4 && length<=32 && h>=4 && h<=32 && step>h && x+length<=width &&
+        Array.isArray(tiles) && tiles.length>=3 && tiles.length<=16 &&
+        y+(tiles.length-1)*step+h<=height);
+      const pairs=Array.from(tiles,pair=>{
+        check(Array.isArray(pair) && pair.length===2 && pair[0]!==pair[1] &&
+          Array.from(pair).every(t=>typeof t==='string' && t.length===2*h*length && /^[0-9a-f]+$/.test(t)));
+        return [...pair];
+      });
+      return {role:'slot',x,y,length,slots:{h,step,tiles:pairs}};
+    }
+    check(item && item.role!=='slot' && Object.getPrototypeOf(item)===Object.prototype && Object.keys(item).every(k=>
       ['role','x','y','length',...(text?['prefix']:Object.hasOwn(item,'adaptive')?['adaptive']:item.font?['font','prefix']:['fill','empty'])].includes(k)));
     const {role,x,y,length,prefix,fill,empty}=item;
     check(roles.includes(role) && [x,y,length].every(Number.isInteger) &&
@@ -58,6 +74,22 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
   const result=[];
   for(const rule of rules) {
     const {role,x,y,length,prefix,fill,empty,font,adaptive}=rule;
+    if(rule.slots) {
+      const {h,step,tiles}=rule.slots;
+      let selected=0;
+      for(const [i,pair] of tiles.entries()) {
+        let key='';
+        for(let j=0;j<h;j++) {
+          const k=(y+i*step+j)*frame.width+x;
+          key+=Buffer.from(frame.indices.subarray(k,k+length)).toString('hex');
+        }
+        if(key===pair[0]) continue;
+        if(selected || key!==pair[1]) {selected=0;break;}
+        selected=i+1;
+      }
+      if(selected) result.push({role,label:'SLOT',value:String(selected)});
+      continue;
+    }
     let report,decoded;
     if(adaptive) {
       const result=history && adaptive.frames?temporalReading(history,frame,rule):readProportional(frame,rule);
