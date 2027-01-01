@@ -83,3 +83,14 @@ export function endsAtGap(frame,{x,y,length,font}) {
       if(frame.indices[(y+j)*frame.width+end+i]!==font.paper) return false;
   return true;
 }
+
+// Reject adjacent or newly extended digits before reporting a partial value.
+export function counterBoundary(f,{x,y,length,font:{w,h,ink,paper}}) {
+  if(f.palette && ![0,1,2].some(c=>Math.abs(f.palette[3*ink+c]-f.palette[3*paper+c])>=16))
+    return false;
+  const end=x+length*w,gap=Math.min(4,Math.ceil(w/2));
+  if(x<gap || end+gap>f.width) return false;
+  for(let j=y;j<y+h;j++) for(let k=0;k<gap;k++)
+    if(f.indices[j*f.width+x-1-k]!==paper || f.indices[j*f.width+end+k]!==paper) return false;
+  return true;
+}

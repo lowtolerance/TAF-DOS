@@ -388,6 +388,7 @@ on('discard',discard);
 let watching=false;
 function studyControls(active,count) {
   watching=active;
+  $('numbers').disabled=active;
   $('watch').textContent=active?'Finish & generate':'Auto study';
   $('autoKeep').checked=false;
   $('count').textContent=count+' / 16 captures';
@@ -401,7 +402,7 @@ on('watch',async()=>{
   const ticket=epoch;
   $('watch').disabled=true;
   try {
-    const {count}=await post(watching?'finish':'watch');
+    const {count}=await post(watching?'finish':'watch',{numbers:$('numbers').checked});
     if(ticket!==epoch) return;
     studyControls(!watching,count);
     if(watching) {
@@ -437,6 +438,8 @@ function showStudy(result) {
     return (i+1)+'. '+scene.title+'  ·  captures '+ids+'  ·  '+scene.anchors.length+' anchors  ·  '+
       (r.samples===1?'Single sample, verify stability':r.stable+' stable / '+r.count+' changed')+
       (r.fields?'  ·  '+(r.fields.join(', ')||'No verified HUD fields'):'')+
+      (scene.hud??[]).filter(a=>a.role==='counter').map(a=>
+        '  ·  Number at '+a.x+','+a.y+' learned digits '+Object.keys(a.font.glyphs).join('')).join('')+
       (r.bounds?'  ·  change at '+r.bounds.x+','+r.bounds.y+' ('+r.bounds.w+' × '+r.bounds.h+')':'');
   }).join('\n');
   $('studyStatus').textContent='Each capture matched one rule. Check the proposed text for private values. Previews use your current draft until acceptance.';

@@ -1,3 +1,4 @@
+import {learnCounters,counters,readShapes} from './numbers.mjs';
 import {detectSlots} from './slots.mjs';
 // Passive observation in the local designer only. No input synthesis, no AI.
 import {basename,dirname,resolve} from 'node:path';
@@ -18,7 +19,15 @@ export function programPackage(path) {
 
 const plane=f=>f.mode==='text'?f.bytes:f.indices;
 export function observer(samples) {
-  let pending,at,last,active=false;
+  let pending,at,last,active=false,fields;
+  const values=new Set();
+  function sampleNumbers(f) {
+    if(!f || f.width!==pending.width || f.height!==pending.height || !f.indices) return;
+    const key=fields.map(r=>readShapes(f,r)?.value??'').join('/');
+    if(!key.replaceAll('/','') || values.has(key)) return;
+    values.add(key);
+    keep(f);
+  }
   function keep(f) {
     const pixels=f && plane(f);
     if(!pixels || pixels.length!==f.width*f.height || !pixels.some(n=>n!==0 && n!==32)) return;
@@ -29,7 +38,8 @@ export function observer(samples) {
     samples.push(f);
   }
   function observe(f,now=performance.now()) {
-    if(!active) return;
+    if(!active || samples.length>=16) return;
+    if(fields) return sampleNumbers(f);
     if(pending && now-at>=180) {keep(pending);last=now;}
     // Moving graphics may never settle. Periodically take a fresh frame.
     if(f.mode==='graphics' && now-last>=650) {keep(f);last=now;}
@@ -41,8 +51,15 @@ export function observer(samples) {
   }
   return {
     observe,
-    start(f,now=performance.now()) {active=true;pending=f;at=last=now;keep(f);},
-    stop() {if(active) keep(pending);pending=null;active=false;},
+    start(f,now=performance.now(),numbers=false) {
+      fields=numbers && f?.indices?counters(f):undefined;
+      if(numbers && !fields?.length) throw Error('No isolated bitmap digits found. Wait for the HUD and try again.');
+      active=true;pending=f;at=last=now;
+      values.clear();
+      if(fields) sampleNumbers(f);
+      else keep(f);
+    },
+    stop() {if(active && !fields) keep(pending);pending=null;active=false;},
     cancel() {active=false;pending=null;},
     get active(){return active;}
   };
@@ -81,6 +98,7 @@ export function automaticProfile(frames) {
         if(common>data.length*.95 && witness>=0 && s.anchors.length<8)
           s.anchors.push({x:witness%s.width,y:Math.floor(witness/s.width),value:data[witness]});
       }
+      proposals.unshift(...learnCounters(group));
       slots=detectSlots(group);
       if(slots) proposals.unshift(slots.rule);
       const scans=group.map(findProportional);

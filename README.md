@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D33** — [Learn bitmap digits from real game counters](docs/numbers.md). Auto study can follow changing values while ignoring unrelated motion.
+
 **D32** — [Mouse, joystick and changing graphical selections](docs/games.md). All four FreeDOS games now reach interactive screens.
 
 **D31** — [Real-game profile checks](docs/games.md) for Row4, Zmiy and two unsupported launches.

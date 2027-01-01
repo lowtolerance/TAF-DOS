@@ -180,7 +180,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
       if (!frozen || data.serial!==serial) throw Error('Capture again before editing');
       switch(req.url) {
         case '/watch':
-          study.start(latest);
+          study.start(latest,performance.now(),data.numbers===true);
           return send({count:samples.length});
         case '/finish':
           study.stop();

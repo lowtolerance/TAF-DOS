@@ -1,11 +1,11 @@
 import {temporalReading} from './temporal.js';
 import {proportionalSpec,readProportional} from './proportional.js';
-import {fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
+import {counterBoundary,fontSpec,readBitmap,endsAtGap} from './bitmap-font.js';
 // D20 runtime. All coordinates and role assignments come from the reviewed
 // package. No inference, provider, host callbacks or cross-frame state.
-export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax','slot']);
-const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP','SLOT'];
-const numeric=role=>roles.indexOf(role)<7 || role==='healthMax';
+export const roles=Object.freeze(['health','armor','ammo','score','fuel','mana','meter','inventory','dialogue','menu','healthMax','slot','counter']);
+const labels=['HP','ARM','AMMO','SCORE','FUEL','MP','LEVEL','PACK','TALK','MENU','MAX HP','SLOT','NUMBER'];
+const numeric=role=>roles.indexOf(role)<7 || role==='healthMax' || role==='counter';
 function check(ok) {if(!ok) throw Error('Invalid HUD binding');}
 export function validateHud(items,mode,width,height) {
   check(Array.isArray(items) && items.length>0 && items.length<=8);
@@ -32,6 +32,8 @@ export function validateHud(items,mode,width,height) {
     const {role,x,y,length,prefix,fill,empty}=item;
     check(roles.includes(role) && [x,y,length].every(Number.isInteger) &&
       x>=0 && y>=0 && y<height && length>0 && x+length<=width);
+    if(role==='counter') check(!text && item.font && !item.adaptive && prefix===undefined &&
+      length<=9 && (item.font.scale??1)===1 && item.font.glyphs && Object.keys(item.font.glyphs).every(k=>/^[0-9]$/.test(k)));
     if(!text && Object.hasOwn(item,'adaptive')) {
       const adaptive=proportionalSpec(item.adaptive);
       check(length<=640 && y+adaptive.h<=height);
@@ -110,6 +112,7 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
       ratio=filled/length;
       value=Math.round(ratio*100)+'%';
     } else {
+      if(role==='counter' && !counterBoundary(frame,rule)) continue;
       if(font && prefix) {
         const pitch=font.w*font.scale;
         if(readBitmap(frame,{font,x:x-pitch*prefix.length,y,length:prefix.length})!==prefix) continue;
