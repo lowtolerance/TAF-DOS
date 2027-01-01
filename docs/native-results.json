@@ -1,0 +1,96 @@
+[
+  {
+    "game": "Wing",
+    "report": {
+      "frames": 517,
+      "duration": 19.9791,
+      "paintFPS": 25.827,
+      "bytesPerSecond": 153741.4483,
+      "setupBytes": 3562,
+      "copied": 516,
+      "scrolling": 516,
+      "missing": 0,
+      "nonzero": 481,
+      "audioSeconds": 18.6,
+      "matched": 19,
+      "median": 81,
+      "p95": 127,
+      "times": [
+        81,
+        59,
+        114,
+        116,
+        78,
+        50,
+        91,
+        73,
+        127,
+        75,
+        94,
+        92,
+        95,
+        95,
+        72,
+        68,
+        64,
+        null,
+        82,
+        78
+      ]
+    },
+    "log": [
+      "Hidden SSH 768x720 GDI fallback / D3D11 offscreen",
+      "Online at 167.655 ms, SSH pin verified 1",
+      "First RBI at 9169.419 ms, 640x480 sequence 1, kitty 0",
+      "Frames 517, sessions 1, last sequence 517, changed 516, mismatched 0, PAD changes 0, audio commands 481, captures 4, cross-renderer mismatches 0, offscreen-only draws 0, duration ms 19979.108, max gap ms 84.132, total bytes 3075179, window fps 25.827, post-start B/s 153741.451",
+      "Submitted 1636 audible 1636 peak 12150"
+    ]
+  },
+  {
+    "game": "Vertigo",
+    "report": {
+      "frames": 285,
+      "duration": 19.9504,
+      "paintFPS": 14.2353,
+      "bytesPerSecond": 37872.8094,
+      "setupBytes": 22937,
+      "copied": 0,
+      "scrolling": 0,
+      "missing": 0,
+      "nonzero": 285,
+      "audioSeconds": 20.02,
+      "matched": 20,
+      "median": 163.5,
+      "p95": 196,
+      "times": [
+        181,
+        196,
+        169,
+        182,
+        162,
+        208,
+        143,
+        128,
+        159,
+        151,
+        178,
+        146,
+        153,
+        163,
+        165,
+        196,
+        127,
+        137,
+        172,
+        164
+      ]
+    },
+    "log": [
+      "Hidden SSH 768x720 GDI fallback / D3D11 offscreen",
+      "Online at 154.863 ms, SSH pin verified 1",
+      "First RBI at 8740.899 ms, 640x480 sequence 1, kitty 0",
+      "Frames 285, sessions 1, last sequence 285, changed 283, mismatched 0, PAD changes 0, audio commands 285, captures 4, cross-renderer mismatches 0, offscreen-only draws 0, duration ms 19950.408, max gap ms 126.168, total bytes 778515, window fps 14.235, post-start B/s 37872.810",
+      "Submitted 1723 audible 1723 peak 1504"
+    ]
+  }
+]

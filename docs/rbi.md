@@ -81,3 +81,5 @@ the leading JSON crc in state_hex to pixel_crc32 on every painted row.
 See [the measured routes](relay-checks.md).
 
 See [D45](flight.md) for Wing and Vertigo with digital Sound Blaster effects.
+
+See [D46](native.md) for the optional native surface extension.

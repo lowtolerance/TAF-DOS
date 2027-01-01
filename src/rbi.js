@@ -1,3 +1,4 @@
+import {surface1} from './surface.js';
 // Optional host adapter. Keep the reference encoder out of ANSI-only installs.
 import {pixelsFor} from './dos-render.mjs';
 import {crc32} from 'node:zlib';
@@ -31,9 +32,9 @@ export function dosSurface(rbi,frame,audio) {
 }
 
 // One instance per authenticated viewer. Only coalesce before encoding.
-export function dosStream(rbi,{write,ansi,key,audio,timeout=2500}) {
+export function dosStream(rbi,{write,ansi,key,audio,native=false,onProfile,timeout=2500}) {
   const {terminal:t}=rbi;
-  let latest,surface,id=0,seq=0,phase='probe',pending='',timer,blocked=false,dirty=false,resets=0;
+  let negotiated=false,latest,surface,id=0,seq=0,phase='probe',pending='',timer,blocked=false,dirty=false,resets=0;
   function fallback() {
     clearTimeout(timer);
     if(id) write(t.end(id));
@@ -44,7 +45,7 @@ export function dosStream(rbi,{write,ansi,key,audio,timeout=2500}) {
     clearTimeout(timer);
     if(id) write(t.end(id));
     if(++id>16) {id=0;return fallback();}
-    surface=dosSurface(rbi,latest[0],audio);
+    surface=negotiated && latest[0].indices ? surface1(latest[0],audio) : dosSurface(rbi,latest[0],audio);
     seq=0;phase='setup';
     timer=setTimeout(fallback,timeout);
     write(t.setup(surface.config,[],id));
@@ -74,6 +75,8 @@ export function dosStream(rbi,{write,ansi,key,audio,timeout=2500}) {
       if(end<0) return;
       const msg=pending.slice(0,end+2);pending=pending.slice(end+2);
       if(phase==='probe' && t.advertised(msg)) {
+        negotiated=native && msg.slice(0,-2).split(" ").includes("SURFACE1");
+        onProfile?.(negotiated);
         clearTimeout(timer);phase='supported';flush();continue;
       }
       const reply=t.reply(msg);

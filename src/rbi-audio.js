@@ -9,7 +9,7 @@ export function dosAudio() {
     if(block.length!==882) throw new RangeError('Expected 20ms DOS audio');
     if(blocks.length===6) blocks.shift();
     blocks.push(block);
-  },reset(){level=128;},frame(){
+  },pcm(){const b=Buffer.concat(blocks);blocks.length=0;return b;},reset(){level=128;},frame(){
     const events=[];
     let total=0;
     for(const block of blocks) {

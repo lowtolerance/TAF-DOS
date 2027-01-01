@@ -44,7 +44,7 @@ export function flight(channel,rbi,game,observe=()=>{},compact=process.env.DOS_H
   const caps=makeCaps('ansi'),wire=new MemoryTransport({caps,cols:80,rows:25});
   const session=new TerminalSession(wire);
   const root=mkdtempSync(join(tmpdir(),'dos-flight-')),directory=join(root,'media');
-  let guest,stream,closed=false,started=false,live=false,star=[];
+  let sentAt=-Infinity,guest,stream,closed=false,started=false,live=false,star=[];
   const later=(ms,cb)=>timers.push(setTimeout(()=>{if(!closed)cb();},ms));
   function press(name,ms=130){
     guest.key(name,{down:true});
@@ -60,7 +60,7 @@ export function flight(channel,rbi,game,observe=()=>{},compact=process.env.DOS_H
   channel.once('close',finish);channel.on('error',finish);
   try{
     cpSync(resolve('../GAMES',game),directory,{recursive:true});
-    stream=dosStream(rbi,{audio,write:s=>channel.write(s),ansi:f=>{
+    stream=dosStream(rbi,{audio,native:true,onProfile:ok=>{if(ok)compact=false;},write:s=>channel.write(s),ansi:f=>{
       paintDosCells(session.screen,f,caps,nearest16);session.flush();channel.write(Buffer.concat(wire.take()));
     },key:c=>{
       if(!live||closed)return;
@@ -70,7 +70,7 @@ export function flight(channel,rbi,game,observe=()=>{},compact=process.env.DOS_H
     }});
     channel.on('data',stream.receive);channel.on('drain',stream.drain);
     guest=startTafDos({directory,command:game+'.EXE',display:'vga',paddedVesa:true,
-      before:['CTMOUSE.EXE /P'],xms:true,baselineWasm:true,memsize:32,fps:compact?13:25,warmBoot:true,sound:true,dacOnly:true,
+      before:['CTMOUSE.EXE /P'],xms:true,baselineWasm:true,memsize:32,fps:30,warmBoot:true,sound:true,dacOnly:true,
       onAudio:b=>{if(live)audio.push(b);},onFrame:f=>{
         if(closed||f.width!==640||f.height!==480||!f.indices)return;
         if(!started){
@@ -83,6 +83,8 @@ export function flight(channel,rbi,game,observe=()=>{},compact=process.env.DOS_H
           later(wing?7900:6200,()=>{live=true;});
         }
         if(!live)return;
+        if(compact && performance.now()-sentAt<73)return;
+        sentAt=performance.now();
         const m=marker(game,f);
         let shift=0;
         if(wing){
@@ -99,7 +101,7 @@ export function flight(channel,rbi,game,observe=()=>{},compact=process.env.DOS_H
           star=points;
         }
         observe(f,m,shift);
-        stream.present(compact?half(f):f,{title:m+','+shift});
+        stream.present(compact?half(f):{...f,scrollY:shift},{title:m+','+shift});
       }});
     guest.done.catch(e=>{if(!closed)console.error(e.message);}).finally(()=>{channel.end();finish();});
   }catch(e){finish();throw e;}
