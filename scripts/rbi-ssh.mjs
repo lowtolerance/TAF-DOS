@@ -1,3 +1,4 @@
+import {arcade} from './arcade.mjs';
 // Isolated, short-lived Signal Run demo. Bring your own ssh2 and RBI.
 // One authorized address, ephemeral host key and no shell or filesystem access.
 import ssh2 from 'ssh2';
@@ -19,6 +20,7 @@ let busy=false;
 const server=new ssh2.Server({hostKeys:[pair.private]},(client,info)=>{
   client.on('error',()=>client.end());
   if(info.ip!==ip || busy) return client.end();
+  client.setNoDelay(true);
   const timeout=setTimeout(()=>client.end(),45000);
   let claimed=false;
   client.on('close',()=>{if(claimed) busy=false;clearTimeout(timeout);});
@@ -30,7 +32,7 @@ const server=new ssh2.Server({hostKeys:[pair.private]},(client,info)=>{
     if(busy) return reject();
     busy=claimed=true;
     accept().on('pty',ok=>ok?.()).once('shell',ok=>{
-      try {play(ok(),rbi,title=>console.log(Date.now(),title));}
+      try {if(process.argv[6]) arcade(ok(),rbi,process.argv[6]);else play(ok(),rbi,title=>console.log(Date.now(),title));}
       catch {client.end();}
     });
   }));

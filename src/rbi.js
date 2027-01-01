@@ -5,16 +5,17 @@ import {crc32} from 'node:zlib';
 const colors=Array.from({length:65536},(_,p)=>
   (Math.floor((p>>11)*255/31)<<16)|(Math.floor((p>>5&63)*255/63)<<8)|Math.floor((p&31)*255/31));
 
-export function dosSurface(rbi,frame) {
+export function dosSurface(rbi,frame,audio) {
   const {width:w,height:h}=pixelsFor(frame);
   const config={size:[w,h],colors,surfaces:[[w,h]]};
+  if(audio) {config.sound=audio.sound;audio.reset();}
   const surfaces=[{w,h,b:new Uint16Array(w*h)}],encoder=new rbi.Encoder();
   const list=rbi.quantize([['sheet',0,-1,0,h,0,0,256,0,0,256,0,-1,0,0,0]],1,w,h);
   return {config,encode(next,view) {
     const {width,height,pixels}=pixelsFor(next);
     if(width!==w || height!==h) return null;
     const edit=rbi.repaint(surfaces,0,pixels);
-    const packet=encoder.frame({groups:[edit?[edit]:[]],list});
+    const packet=encoder.frame({groups:[edit?[edit]:[]],list,sound:audio?.frame()});
     surfaces[0].b.set(pixels);
     // Relay stores opaque BGRA pixels. State is a fresh public snapshot,
     // never a serialization of the profile, memory or input history.
@@ -30,7 +31,7 @@ export function dosSurface(rbi,frame) {
 }
 
 // One instance per authenticated viewer. Only coalesce before encoding.
-export function dosStream(rbi,{write,ansi,key,timeout=2500}) {
+export function dosStream(rbi,{write,ansi,key,audio,timeout=2500}) {
   const {terminal:t}=rbi;
   let latest,surface,id=0,seq=0,phase='probe',pending='',timer,blocked=false,dirty=false,resets=0;
   function fallback() {
@@ -43,7 +44,7 @@ export function dosStream(rbi,{write,ansi,key,timeout=2500}) {
     clearTimeout(timer);
     if(id) write(t.end(id));
     if(++id>16) {id=0;return fallback();}
-    surface=dosSurface(rbi,latest[0]);
+    surface=dosSurface(rbi,latest[0],audio);
     seq=0;phase='setup';
     timer=setTimeout(fallback,timeout);
     write(t.setup(surface.config,[],id));

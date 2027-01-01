@@ -41,7 +41,7 @@ FreeDOS game and an ANSI 16 fallback.
 - The encoder converts VGA to RGB565 and sends a retained RBI surface
   with copies, fills, changed spans and a sheet draw. This preserves the
   rendered screen at RGB565 precision. It does not reproduce VGA register
-  writes. The adapter carries no game audio.
+  writes. The Signal Run demo is silent. See [D44](arcade.md) for opt-in sound.
 - Each frame includes an independent JSON snapshot with version, BGRA
   CRC32, scene title, visible UI, controls, HUD and reader lines. Treat
   visible data as private to its viewer. The tested Relay client displays
