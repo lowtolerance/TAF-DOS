@@ -21,6 +21,7 @@
 | D25 | [Variable kerning over nonrepeating scenery](kerning.md) | Experimental |
 | D26 | [Variable-length HUDs and obscured glyphs](veil.md) | Experimental |
 | D27 | [Multi-frame HUD recognition](temporal.md) | Experimental |
+| D28 | [Freshness checks for hidden readings](freshness.md) | Experimental |
 
 ## D16 goals
 

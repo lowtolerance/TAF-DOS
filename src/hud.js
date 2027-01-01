@@ -19,6 +19,12 @@ export function validateHud(items,mode,width,height) {
     if(!text && Object.hasOwn(item,'adaptive')) {
       const adaptive=proportionalSpec(item.adaptive);
       check(length<=640 && y+adaptive.h<=height);
+      if(adaptive.revision) {
+        const [u,v]=adaptive.revision;
+        const outside=(a,b)=>u+2<=a || u>=a+length || v<b || v>=b+adaptive.h;
+        check(u+2<=width && v<height && outside(x,y) &&
+          (!adaptive.copy || outside(...adaptive.copy)));
+      }
       if(adaptive.copy) {
         const [u,v]=adaptive.copy;
         check(u+length<=width && v+adaptive.h<=height &&

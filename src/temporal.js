@@ -14,6 +14,21 @@ export function temporalReading(history,frame,rule) {
     fields.delete(rule);
     return current;
   }
+  // Only a guest-maintained value revision can authorize older evidence.
+  // The adjacent inverse index guards against torn or obscured markers.
+  const unconfirmed=reason=>{
+    fields.delete(rule);
+    return current.accepted?current:{...current,reason};
+  };
+  if(!adaptive.revision) return unconfirmed('No value revision');
+  const [u,v]=adaptive.revision,offset=v*frame.width+u;
+  const revision=frame.indices[offset],inverse=frame.indices[offset+1];
+  if(u+1>=frame.width || v>=frame.height || !revision || revision===255 ||
+     revision+inverse!==255 || covers.includes(revision) || covers.includes(inverse))
+    return unconfirmed('Invalid value revision');
+  const previous=fields.get(rule);
+  const changed=previous?.length && previous[0].revision!==revision;
+  if(changed) fields.delete(rule);
   const colors=new Uint8Array(256);
   inks.forEach((c,i)=>{colors[c]=i+1;});
   covers.forEach(c=>{colors[c]=255;});
@@ -38,13 +53,14 @@ export function temporalReading(history,frame,rule) {
         oldest=time;
         used++;
       } else if(merged[k]!==pixels[k]) {
-        fields.set(rule,[{pixels:raw,time:now}]);
+        fields.set(rule,[{pixels:raw,time:now,revision}]);
         return current;
       }
     }
   }
-  past.push({pixels:raw,time:now});
+  past.push({pixels:raw,time:now,revision});
   fields.set(rule,past);
+  if(changed && !current.accepted) return {...current,reason:'Value changed'};
   if(current.accepted || !covered || !used || current.reason==='Search limit') return current;
   let paper=0;
   while(colors[paper]) paper++;

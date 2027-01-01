@@ -1,5 +1,7 @@
 # D27 · Reading through moving overlays
 
+D28 requires a [guest revision pair](freshness.md) before combining frames. Without one, older profiles use only the current frame.
+
 After [designer setup](designer.md#start-locally), run `npm run designer -- --blink`.
 Blink Watch is a FreeDOS VGA demo. One panel covers the second ammo digit
 and the next covers the first. Neither frame alone contains the full value.

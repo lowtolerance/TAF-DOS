@@ -19,7 +19,7 @@ import {beacon} from './designer/beacon.mjs';
 import {capture,preview} from './designer/preview.mjs';
 import {assistant} from './designer/assist.mjs';
 
-export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,taf18,model}={}) {
+export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,drift,veil,blink,change,taf18,model}={}) {
   if (model && !taf18) throw Error('Provide the TAF 1.8 checkout with --taf18');
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
@@ -40,17 +40,18 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
     rmSync(root,{recursive:true,force:true,maxRetries:5});
   }
   try {
-    if (ocr || adaptive || joined || storm || drift || veil || blink) {
-      if(blink) adaptive='blink';
+    if (ocr || adaptive || joined || storm || drift || veil || blink || change) {
+      if(change) adaptive='change';
+      else if(blink) adaptive='blink';
       else if(veil) adaptive='veil';
       else if(drift) adaptive='drift';
       else if(storm) adaptive='storm';
       else if(joined) adaptive='joined';
       writeFileSync(join(root,'WATCH.COM'),watch(adaptive));
       bytes=packDosPackage({directory:root,files:['WATCH.COM'],manifest:{
-        schema:1,id:blink?'lab.blink':veil?'lab.veil':drift?'lab.drift':storm?'lab.storm':joined?'lab.surf':adaptive?'lab.tide':'lab.watch',title:blink?'Blink Watch':veil?'Veil Watch':drift?'Drift Watch':storm?'Storm Watch':joined?'Surf Watch':adaptive?'Tide Watch':'Coast Watch',description:'Read changing bitmap instruments.',
+        schema:1,id:change?'lab.change':blink?'lab.blink':veil?'lab.veil':drift?'lab.drift':storm?'lab.storm':joined?'lab.surf':adaptive?'lab.tide':'lab.watch',title:change?'Change Watch':blink?'Blink Watch':veil?'Veil Watch':drift?'Drift Watch':storm?'Storm Watch':joined?'Surf Watch':adaptive?'Tide Watch':'Coast Watch',description:'Read changing bitmap instruments.',
         author:'TAF-DOS',version:'1.0.0',entry:'WATCH.COM',display:'vga',storage:'scratch',
-        enhancement:{version:1,scenes:[blink?blinkScene:veil?veilScene:drift?driftScene:storm?stormScene:joined?surfScene:adaptive?tideScene:watchScene]}}});
+        enhancement:{version:1,scenes:[change?{...blinkScene,title:'Change Watch'}:blink?blinkScene:veil?veilScene:drift?driftScene:storm?stormScene:joined?surfScene:adaptive?tideScene:watchScene]}}});
     } else if (probe) {
       writeFileSync(join(root,'VIDEO.COM'),beacon(hud));
       bytes=packDosPackage({directory:root,files:['VIDEO.COM'],manifest:{
@@ -171,7 +172,7 @@ export async function launchDesigner({file,probe,hud,ocr,adaptive,joined,storm,d
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
+  const {values}=parseArgs({options:{file:{type:'string'},probe:{type:'boolean'},hud:{type:'boolean'},ocr:{type:'boolean'},change:{type:'boolean'},blink:{type:'boolean'},veil:{type:'boolean'},drift:{type:'boolean'},storm:{type:'boolean'},joined:{type:'boolean'},adaptive:{type:'boolean'},
     taf18:{type:'string'},model:{type:'string'}}});
   const studio=await launchDesigner(values);
   console.log('Open this private address locally. Ctrl+C closes the designer.\n'+studio.url);

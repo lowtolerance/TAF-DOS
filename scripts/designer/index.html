@@ -55,9 +55,10 @@ figure canvas{aspect-ratio:1.6;object-fit:contain}#guide{color:#d1f9eb}aside{max
 <div class="row"><label>Kerning (min,max px) <input id="kerning" placeholder="-1,2" size="7"></label>
 <label>Glyph count or min,max <input id="glyphCount" size="6" placeholder="1,3"></label></div>
 <div class="row"><label>Overlay indices <input id="covers" size="10" placeholder="205"></label>
+<label>Revision pair x,y <input id="revision" size="10" placeholder="required for history"></label>
 <label>OCR frames <input type="number" id="ocrFrames" min="2" max="8" placeholder="off"></label>
 <label>Duplicate field x,y <input id="fieldCopy" size="10" placeholder="optional"></label></div>
-<small>Use 2–8 frames for brief overlays. ~ marks older evidence (750 ms maximum). For a count range, keep trailing space clear of ink and overlays. Use a duplicate only for identical, aligned readings on the same frame.</small>
+<small>History requires a guest value revision and its inverse in adjacent pixels. Without this pair use current-frame OCR. Never select a static decoration. ~ marks older evidence (750 ms maximum). For a count range, keep trailing space clear of ink and overlays. Use a duplicate only for identical, aligned readings on the same frame.</small>
 <small>For nonrepeating scenery, fill both fields and start at the first glyph. Negative spacing overlaps. Leave tile blank, overlap and word gap zero, touching off.</small>
 <div class="row"><label>Overlap (px) <input id="overlap" type="number" min="0" max="4" value="0"></label>
 <label>Background tile (x,y,w,h) <input id="tile" size="15" placeholder="optional"></label></div>

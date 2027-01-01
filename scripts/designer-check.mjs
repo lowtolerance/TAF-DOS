@@ -172,6 +172,7 @@ try {
     assert.equal(await p.inputValue('#glyphCount'),'5,7');
     assert.equal(await p.inputValue('#covers'),'205');
     await p.fill('#ocrFrames','5');
+    await p.fill('#revision','32,154');
     assert.match(await p.textContent('#guide'),/HP 100\/100/);
     for(const [id,v] of Object.entries({x:35,y:157,w:86,h:14,inks:'230,231'})) {
       await p.fill('#'+id,String(v));
@@ -189,6 +190,7 @@ try {
   });
   await check({file:veilFile},async p=>{
     assert.equal(await p.inputValue('#ocrFrames'),'5');
+    assert.equal(await p.inputValue('#revision'),'32,154');
     console.log('D27 history window export and offline relaunch passed');
     await p.check('#narrow');
     await p.fill('#key','enter');await p.click('#send');

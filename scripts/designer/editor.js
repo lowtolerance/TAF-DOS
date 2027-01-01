@@ -197,7 +197,8 @@ function loadFrame(next) {
       $('overlap').value=initial.overlap??0;
       $('kerning').value=initial.kerning?.join(',')??'';
       $('glyphCount').value=String(initial.count??'');
-      $('ocrFrames').value=initial.frames??'';
+      $('ocrFrames').value=initial.revision?initial.frames:'';
+      $('revision').value=initial.revision?.join(',')??'';
       $('covers').value=initial.covers?.join(',')??'';
       $('fieldCopy').value=initial.copy?.join(',')??'';
       $('threshold').value=initial.threshold??95;
@@ -302,7 +303,9 @@ async function bitmap(train) {
   const proportional=$('proportional').checked;
   const tile=$('tile').value.trim(),overlap=Number($('overlap').value);
   const range=$('kerning').value.trim(),count=$('glyphCount').value.trim();
-  const frames=Number($('ocrFrames').value);
+  const frames=Number($('ocrFrames').value),revision=$('revision').value.trim();
+  if(proportional && !!frames!==!!revision)
+    throw Error('Set both OCR frames and the guest revision pair, or clear both for current-frame OCR.');
   const covers=$('covers').value.trim(),copy=$('fieldCopy').value.trim();
   const numbers=s=>s.split(',').map(n=>n.trim()?Number(n):null);
   if(proportional && ((covers && !range) || ((copy || frames) && !covers)))
@@ -311,7 +314,7 @@ async function bitmap(train) {
       $('joined').checked || Number($('gap').value)))
     throw Error('Enter kerning and count together. Clear tile, overlap, touching and word gap.');
   const adaptive={...(range?{kerning:numbers(range),count:count.includes(',')?numbers(count):Number(count),
-    ...(frames?{frames}:{}),...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
+    ...(frames?{frames,revision:numbers(revision)}:{}),...(covers?{covers:numbers(covers)}:{}),...(copy?{copy:numbers(copy)}:{})}:{}),
     ...(tile?{tile:tile.split(',').map(s=>s.trim()?Number(s):null)}:{}),
     ...(overlap?{overlap}:{}),...($('joined').checked?{joined:true}:{}),inks:$('inks').value.split(',').map(i=>i.trim()?Number(i):null),
     threshold:Number($('threshold').value),space:Number($('gap').value),h:trained?.h??box.h,
