@@ -1,3 +1,4 @@
+import {iconRows} from './icons.mjs';
 import {inferMeaning} from './semantics.mjs';
 import {learnCounters,counters,readShapes} from './numbers.mjs';
 import {detectSlots} from './slots.mjs';
@@ -6,7 +7,7 @@ import {basename,dirname,resolve} from 'node:path';
 import {packDosPackage} from '../../src/package.js';
 import {generate} from './generate.mjs';
 import {describeFrame,validateEnhancement} from '../../src/enhancement.js';
-import {recognize} from './recognize.mjs';
+import {recognize,gauges} from './recognize.mjs';
 import {findProportional} from './scan.mjs';
 
 export function programPackage(path) {
@@ -102,6 +103,21 @@ export function automaticProfile(frames) {
         if(common>data.length*.95 && witness>=0 && s.anchors.length<8)
           s.anchors.push({x:witness%s.width,y:Math.floor(witness/s.width),value:data[witness]});
       }
+      // A full bar has no visible split. Another sample can supply it.
+      const bars=[],rows=[];
+      for(const frame of group) {
+        const found=gauges(frame);
+        rows.push(...iconRows(frame,found));
+        bars.push(...found);
+      }
+      rows.sort((a,b)=>b.visual.count-a.visual.count);
+      // Retire the old single-scanline proposal when a full gauge is present.
+      for(const bar of bars) if(!bar.visual.vertical) {
+        const at=proposals.findIndex(r=>r.role==='meter' && r.x===bar.x &&
+          r.y>=bar.y && r.y<bar.y+bar.visual.thickness && r.length===bar.length);
+        if(at>=0) proposals.splice(at,1);
+      }
+      proposals.push(...rows,...bars);
       const learned=learnCounters(group);
       result.reports[i].meanings=learned.map(r=>{
         const {reason,...binding}=inferMeaning(group,r,clocks.get(frames)??new WeakMap());
@@ -125,17 +141,18 @@ export function automaticProfile(frames) {
     const kept=[],seen=new Set();
     for(const rule of proposals) {
       if(kept.length===8) break;
+      if(rule.visual && kept.some(a=>a.visual && a.role===rule.role && a.x===rule.x &&
+          Math.abs(a.y-rule.y)<=2)) continue;
       if(rule.role==='counter' && kept.some(a=>a.font && a.x===rule.x && a.y===rule.y)) continue;
       const id=[rule.role,rule.x,rule.y].join('/');
       if(seen.has(id)) continue;
-      seen.add(id);
       const candidate={scenes:[{...s,hud:[rule]}]};
       if(group.every((f,j)=>{
         const hud=describeFrame(f,candidate)?.hud;
         if(rule!==slots?.rule) return hud?.length===1;
         const expected=slots.selected[j];
         return expected ? hud?.[0]?.value===String(expected) : hud?.length===0;
-      })) kept.push(rule);
+      })) {seen.add(id);kept.push(rule);}
     }
     if(kept.length) s.hud=kept;
     else delete s.hud;

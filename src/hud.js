@@ -1,3 +1,4 @@
+import {visualSpec,readVisual} from './visual-hud.js';
 import {captions,captionVisible} from './counter-caption.js';
 import {temporalReading} from './temporal.js';
 import {proportionalSpec,readProportional} from './proportional.js';
@@ -12,6 +13,7 @@ export function validateHud(items,mode,width,height) {
   check(Array.isArray(items) && items.length>0 && items.length<=8);
   const text=mode==='text';
   return Array.from(items,item=>{
+    if(!text && ['icons','gauge'].includes(item?.role)) return visualSpec(item,width,height);
     if(!text && item?.role==='slot') {
       const {x,y,length,slots}=item;
       check(Object.keys(item).every(k=>['x','y','length','role','slots'].includes(k)) &&
@@ -92,6 +94,11 @@ export function readHud(rules,frame,read,diagnostics=[],history) {
   const result=[];
   for(const rule of rules) {
     const {role,x,y,length,prefix,fill,empty,font,adaptive}=rule;
+    if(rule.visual) {
+      const reading=readVisual(frame,rule);
+      if(reading) result.push({role:rule.meaning,label:labels[roles.indexOf(rule.meaning)],...reading});
+      continue;
+    }
     if(rule.slots) {
       const {h,step,tiles}=rule.slots;
       let selected=0;

@@ -2,7 +2,7 @@ import {observer,automaticProfile,programPackage} from './designer/automatic.mjs
 import {bindProportional,inferInks} from './designer/proportional.mjs';
 import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene,blinkScene,confirmScene} from './designer/watch.mjs';
 import {bindBitmap} from './designer/ocr.mjs';
-import {recognize} from './designer/recognize.mjs';
+import {detectFields} from './designer/recognize.mjs';
 import {generate} from './designer/generate.mjs';
 // Isolated, single-operator workbench. Only CLI-selected trusted code can run.
 import {createServer} from 'node:http';
@@ -203,7 +203,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
         case '/adaptive': return send(bindProportional(frozen,data,frozenSequence));
         case '/inks': return send(inferInks(frozen,data.box,samples));
         case '/bitmap': return send(bindBitmap(frozen,data));
-        case '/recognize': return send(recognize(frozen));
+        case '/recognize': return send(detectFields(frozen));
         case '/generate': return send(generate(samples));
         case '/recall':
           if (!Number.isInteger(data.index) || !samples[data.index]) throw Error('Sample unavailable');

@@ -18,8 +18,7 @@ function verify(f,profile,x,value) {
   const index=profile.scenes[0].hud.findIndex(r=>r.role==='counter' && r.x===x);
   assert.ok(index>=0);
   const label=x===262?'SCORE':'NUMBER';
-  assert.equal(view.hud[index].label,label);
-  assert.equal(view.hud[index].value,value);
+  assert.equal(view.hud.find(h=>h.label===label)?.value,value);
   samples.push([f,hudCells(view,80),new RegExp(label+' +'+value+'\\b')]);
 }
 async function play(name,hash,run) {
@@ -88,6 +87,13 @@ await play('SMILEY.EXE','24c7dc63e4d09e83a3169ab74a95b4734ad13017ccd02f59177cb1f
     const third=await until(f=>pos(f).x<143);
     verify(third,profile,262,'000018');
     console.log('Smiley 0, 6, 12 and held-out 18');
+    const lives=f=>describeFrame(f,profile)?.hud?.find(h=>h.role==='lives')?.value;
+    assert.equal(lives(start),'3');
+    guest.pointer({dy:90});
+    const lost=await until(f=>f.indices[8*320+39]===253 && f.indices[8*320+24]!==253 && lives(f)==='2');
+    for(const [f,n] of [[start,3],[lost,2]])
+      samples.push([f,hudCells(describeFrame(f,profile),80),new RegExp('LIVES +'+n)]);
+    console.log('Smiley lives 3 to 2 after a miss');
   });
 
 await play('SAYSWHO.EXE','1e71a9a36bb0caebd0feb2f98281a0a42dd65fa132ecbcb321c7cafe1a70b711',
@@ -101,7 +107,7 @@ await play('SAYSWHO.EXE','1e71a9a36bb0caebd0feb2f98281a0a42dd65fa132ecbcb321c7ca
     verify(one,profile,81,'1');
     console.log('SaysWho sequence 0 to 1');
   });
-assert.equal(samples.length,6);
+assert.equal(samples.length,8);
 verifyGameTiers(samples);
 
 // Separate synthetic qualification for captions that the games above lack.

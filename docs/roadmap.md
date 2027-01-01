@@ -28,6 +28,7 @@
 | D32 | [Guest input drivers and changing graphical selections](games.md) | Experimental |
 | D33 | [Automatic digit learning and numerical HUD checks](numbers.md) | Experimental |
 | D34 | [Semantic labels for learned numbers](semantics.md) | Experimental |
+| D35 | [Icon rows, inventory and gauges](visual-hud.md) | Experimental |
 
 ## D16 goals
 

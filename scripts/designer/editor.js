@@ -130,7 +130,7 @@ function update() {
   $('scene').value=index;
   $('title').value=s.title;$('desc').value=s.description;
   $('hint').textContent=s.anchors.length+' anchors · '+s.lines.length+' rows · '+s.actions.length+' keys · '+s.meters.length+' meters · '+s.colors.length+' colors';
-  $('fields').textContent=s.hud?.map(b=>b.role+' ('+b.x+','+b.y+')').join(' · ') || 'No bindings. Select a value row or a partially filled bar.';
+  $('fields').textContent=s.hud?.map(b=>(b.meaning??b.role)+' ('+b.x+','+b.y+')').join(' · ') || 'No bindings. Select a value row or a partially filled bar.';
   $('raw').value=JSON.stringify(profile,null,2);
   $('undo').disabled=!history.length;
   $('remove').disabled=profile.scenes.length<2;
@@ -434,10 +434,13 @@ function showStudy(result) {
   $('samples').replaceChildren(...result.matches.map((i,k)=>new Option('Capture '+(k+1)+' / Scene '+(i+1),k)));
   $('meanings').replaceChildren();
   for(const [i,scene] of result.profile.scenes.entries()) for(const rule of scene.hud??[]) {
-    if(rule.role!=='counter') continue;
+    if(rule.role!=='counter' && !rule.visual) continue;
     const evidence=result.reports[i].meanings?.find(m=>m.x===rule.x && m.y===rule.y);
     const label=document.createElement('label'),select=document.createElement('select');
-    for(const option of ['number','score','health','ammo','lives','timer','tries','sequence'])
+    const choices=rule.role==='gauge'?['meter','health','ammo','armor','fuel']:
+      rule.role==='icons'?(rule.meaning==='inventory'?['inventory']:['lives','health','ammo']):
+      ['number','score','health','ammo','lives','timer','tries','sequence'];
+    for(const option of choices)
       select.add(new Option(option,option));
     select.value=rule.meaning??'number';
     select.onchange=()=>{
@@ -445,7 +448,9 @@ function showStudy(result) {
       else rule.meaning=select.value;
       $('rules').textContent=JSON.stringify(result.profile,null,2);
     };
-    label.append('Scene '+(i+1)+' · '+rule.x+','+rule.y+' ',select,' '+(evidence?.reason??'Review label'));
+    const hint=rule.role==='gauge'?(rule.visual.vertical?'Bottom-up gauge':'Left-to-right gauge'):
+      rule.role==='icons'?rule.visual.count+' repeated slots':evidence?.reason;
+    label.append('Scene '+(i+1)+' · '+rule.x+','+rule.y+' ',select,' '+(hint??'Review label'));
     $('meanings').append(label,document.createElement('br'));
   }
   $('report').textContent=result.reports.map((r,i)=>{

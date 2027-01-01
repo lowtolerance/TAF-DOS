@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D35** — [Graphical icons, inventory occupancy and gauges](docs/visual-hud.md). Learn status indicators even when the application prints no numbers.
+
 **D34** — [Review automatic HUD labels](docs/semantics.md). The designer explains each proposed label and lets you correct it before export.
 
 **D33** — [Learn bitmap digits from real game counters](docs/numbers.md). Auto study can follow changing values while ignoring unrelated motion.
