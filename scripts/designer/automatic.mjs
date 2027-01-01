@@ -1,3 +1,4 @@
+import {discoverItems} from './discover-items.mjs';
 import {itemList,namePack,findCaption,automaticNames} from './item-names.mjs';
 import {textPack} from '../../src/inventory.js';
 import {iconRows,learnInventory} from './icons.mjs';
@@ -72,7 +73,7 @@ export function observer(samples) {
   };
 }
 
-export function automaticProfile(frames,inventory) {
+export function automaticProfile(frames,inventory,fonts=[]) {
   if(!frames.length) throw Error('No visible screen collected. Start after the application loads.');
   if(frames.length>16 || frames.some(f=>!plane(f) || plane(f).length!==f.width*f.height ||
     (f.mode==='graphics' && !plane(f).some(n=>n!==plane(f)[0]))))
@@ -129,6 +130,14 @@ export function automaticProfile(frames,inventory) {
       } else if(proposals.some(r=>r.visual?.highlight!==undefined)) {
         const field=findCaption(group[0]);
         for(const r of proposals) if(r.visual?.names) automaticNames(r,group,field);
+      }
+      if(!inventory) {
+        const list=discoverItems(group,fonts);
+        if(list) {
+          proposals.unshift(list);
+          result.reports[i].inventory='Detected '+list.items.count+' inventory row(s) at '+list.x+','+list.y+
+            ' with '+list.items.step+' pixel pitch. Check the learned names.';
+        }
       }
       const learned=learnCounters(group);
       result.reports[i].meanings=learned.map(r=>{

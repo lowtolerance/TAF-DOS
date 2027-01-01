@@ -1,5 +1,7 @@
 # TAF-DOS · experimental 1.7
 
+**D38** — [Discover inventory fonts and row layouts](docs/inventory-discovery.md). Auto study reads supported local font sheets without a hand-entered grid.
+
 **D37** — [Match inventory icons to captions and read keyed inventory lists](docs/item-names.md). Includes private capture replay instructions for IVAN and Dungeon Crawl.
 
 **D36** — [Learn inventory items and track weapon changes](docs/inventory.md). Review icons, name items and confirm the equipped marker in Auto study.

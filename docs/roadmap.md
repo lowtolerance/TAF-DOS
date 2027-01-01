@@ -31,6 +31,7 @@
 | D35 | [Icon rows, inventory and gauges](visual-hud.md) | Experimental |
 | D36 | [Named items, equipped weapons, pickups and swaps](inventory.md) | Experimental |
 | D37 | [Inventory caption matching and real-game replay](item-names.md) | Experimental |
+| D38 | [Automatic font and inventory layout discovery](inventory-discovery.md) | Experimental |
 
 ## D16 goals
 

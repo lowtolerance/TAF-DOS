@@ -1,3 +1,4 @@
+import {localFonts} from './designer/atlas.mjs';
 import {observer,automaticProfile,programPackage} from './designer/automatic.mjs';
 import {bindProportional,inferInks} from './designer/proportional.mjs';
 import {watch,watchScene,tideScene,surfScene,stormScene,driftScene,veilScene,blinkScene,confirmScene} from './designer/watch.mjs';
@@ -13,7 +14,7 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {createDosCatalog,readDosPackage} from '../src/catalog.js';
-import {devicePackage,inspectDosPackage,profilePackage,packDosPackage} from '../src/package.js';
+import {devicePackage,unpackDosPackage,profilePackage,packDosPackage} from '../src/package.js';
 import {describeFrame,validateEnhancement} from '../src/enhancement.js';
 import {demoPackages,patrol} from './catalog-demo.mjs';
 import {beacon} from './designer/beacon.mjs';
@@ -25,6 +26,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
   const ai=taf18?await assistant(taf18,model):null;
   const root=mkdtempSync(join(tmpdir(),'taf-design-'));
   const samples=[],recent=[];
+  let fonts=[];
   const study=observer(samples);
   let frozenSequence=[];
   const token=randomUUID();
@@ -70,7 +72,9 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
           description:'Press 1 to advance the patrol.',anchors:[{x:2,y:0,value:'HARBOR PATROL'}]}]}}});
     } else bytes=file?readDosPackage(resolve(file)):demoPackages()[0].bytes;
     if(mouse || joystick) bytes=devicePackage(bytes,{mouse:mouse?readFileSync(mouse):undefined,joystick});
-    manifest=inspectDosPackage(bytes).manifest;
+    const source=unpackDosPackage(bytes);
+    manifest=source.manifest;
+    fonts=localFonts(source.entries);
     if (manifest.display!=='vga'||manifest.storage!=='scratch'||manifest.grants.length)
       throw Error('Choose a trusted VGA scratch package without grants');
     const catalog=createDosCatalog({root:join(root,'catalog')});
@@ -185,7 +189,7 @@ export async function launchDesigner({file,program,mouse,joystick,probe,hud,ocr,
         case '/finish':
           study.stop();
           return send({count:samples.length});
-        case '/draft': return send(automaticProfile(samples,data.inventory));
+        case '/draft': return send(automaticProfile(samples,data.inventory,fonts));
         case '/collect': {
           if (samples.length>=16 || samples.reduce((n,f)=>n+f.width*f.height,0)+frozen.width*frozen.height>8388608)
             throw Error('Capture limit reached. Remove a sample first.');
